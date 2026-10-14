@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>LibLouis.NET.Test</RootNamespace>
+    <UpstreamSpecDirectory>$(MSBuildThisFileDirectory)../upstream/liblouis-$(LiblouisVersion)/tests/braille-specs/</UpstreamSpecDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.8.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="SharpYaml" Version="3.15.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.0.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LibLouis.NET\LibLouis.NET.csproj" />
+    <ProjectReference Include="..\LibLouis.NET.Tables\LibLouis.NET.Tables.csproj" />
+  </ItemGroup>
+
+  <!-- The spec harness is LibLouis.NET.Test's, compiled in here rather than copied. -->
+  <ItemGroup>
+    <Compile Include="../LibLouis.NET.Test/AssemblyInfo.cs" Link="AssemblyInfo.cs" />
+    <Compile Include="../LibLouis.NET.Test/BrailleSpec.cs" Link="BrailleSpec.cs" />
+    <Compile Include="../LibLouis.NET.Test/BrailleSpecRunner.cs" Link="BrailleSpecRunner.cs" />
+    <Compile Include="../LibLouis.NET.Test/ParserExtensions.cs" Link="ParserExtensions.cs" />
+    <Compile Include="../LibLouis.NET.Test/SafeNativeMethods.cs" Link="SafeNativeMethods.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The upstream dictionary harnesses, 60MB between them, so they are taken from the release that
+      build/stage_tables.sh downloads rather than committed. Named one by one: a wildcard on
+      "dictionary" also matches nine ordinary specs that LibLouis.NET.Test already runs.
+    -->
+    <DictionarySpec Include="$(UpstreamSpecDirectory)da-dk-g26-dictionary_harness.yaml;
+                             $(UpstreamSpecDirectory)da-dk-g26-dictionary_harness_1993.yaml;
+                             $(UpstreamSpecDirectory)da-dk-g28-dictionary_harness.yaml;
+                             $(UpstreamSpecDirectory)da-dk-g28-dictionary_harness_1993.yaml;
+                             $(UpstreamSpecDirectory)en-g3-dictionary.yaml;
+                             $(UpstreamSpecDirectory)en-ueb-g2-dictionary_harness.yaml;
+                             $(UpstreamSpecDirectory)en-us-g2-dictionary_harness.yaml;
+                             $(UpstreamSpecDirectory)hu-hu-g1_dictionary_special_consonants.yaml" />
+    <Content Include="@(DictionarySpec)" Link="braille-specs/%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <Target Name="RequireStagedUpstreamSpecs" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('%(DictionarySpec.FullPath)')"
+           Text="%(DictionarySpec.Filename)%(DictionarySpec.Extension) is not in $(UpstreamSpecDirectory). Run ./build/stage_tables.sh first." />
+  </Target>
+</Project>

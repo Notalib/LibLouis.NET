@@ -6,8 +6,8 @@ version is bumped; the diff is the set of expectations that changed.
 154 specs are here, from liblouis 3.40.0, covering roughly 80 languages, and they check 284,639
 cases. Upstream ships 162.
 
-Every spec upstream ships parses here, and every one of them passes. The eight that are left out
-are left out for their size alone.
+Every spec upstream ships parses here, and every one of them passes. The eight that are not here
+are the dictionary harnesses, which run in a project of their own for their size alone.
 
 ## What is not here, and why
 
@@ -15,10 +15,17 @@ are left out for their size alone.
 
 The four `da-dk-*-dictionary_harness*` specs, `en-ueb-g2-dictionary_harness.yaml`,
 `en-us-g2-dictionary_harness.yaml`, `en-g3-dictionary.yaml` and
-`hu-hu-g1_dictionary_special_consonants.yaml`: 60MB between them, taking the suite from about 20
-seconds to about two and a half minutes per target framework. All eight passed against 3.39.0 when
-copied in, so leaving them out costs coverage of the tables' word lists rather than hiding a known
-failure. Add them behind a switch if wanted.
+`hu-hu-g1_dictionary_special_consonants.yaml`: 60MB and 1,953,878 cases between them, which take
+about two minutes against this suite's twenty seconds.
+
+They run in their own project, `LibLouis.NET.DictionaryTest`, which compiles this project's harness
+and reads them straight from the release `build/stage_tables.sh` downloads rather than from a
+committed copy, so there is nothing to re-copy when upstream is bumped. All eight pass against
+3.40.0. CI runs them in a job of their own, beside the main test job rather than in it.
+
+```
+dotnet test LibLouis.NET.DictionaryTest/LibLouis.NET.DictionaryTest.csproj -c Release
+```
 
 ### What used to be here: no.yaml and the display table
 
