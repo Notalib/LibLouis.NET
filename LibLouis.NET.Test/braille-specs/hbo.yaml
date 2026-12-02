@@ -41,6 +41,19 @@ tests:
   - ['וַתֵּבְךְּ', '⠺⠉⠳⠌⠧⠄⠅⠄']
   - ['וַתֵּבְךְּ ', '⠺⠉⠳⠌⠧⠄⠅⠄ ']
 
+## Etnahta and zaqef qatan move across post-accent signs to the
+## end of the word
+# Genesis 42:24
+  - ['וַיֵּ֑בְךְּ', '⠺⠉⠐⠚⠌⠧⠄⠅⠄⠆']
+# Genesis 3:18
+  - ['לָ֑ךְ', '⠇⠣⠡⠄⠆']
+# 1 Chronicles 26:15
+  - ['נֶ֑גְבָּה', '⠝⠑⠛⠄⠃⠣⠓⠆']
+# Judges 3:19
+  - ['הַמֶּ֑לֶךְ', '⠓⠉⠐⠍⠑⠇⠑⠡⠄⠆']
+# Deuteronomy 17:14
+  - ['מֶ֔לֶךְ', '⠍⠑⠇⠑⠡⠄⠂']
+
 ## BFKT followed by shuruq
   - ['רְדָפוּךָ', '⠗⠄⠙⠣⠋⠬⠡⠣']
 
@@ -54,20 +67,65 @@ tests:
   - ['צִוָּ֥ה', '⠮⠊⠐⠺⠣⠓']
   - ['צִוִּיתִ֔ים', '⠮⠊⠐⠺⠔⠹⠔⠍⠂']
   - ['מִֽי־יָשׂ֣וּם אִלֵּ֔ם א֣וֹ חֵרֵ֔שׁ א֥וֹ פִקֵּ֖חַ א֣וֹ עִוֵּ֑ר', '⠍⠔⠤⠚⠣⠱⠬⠍ ⠁⠊⠐⠇⠌⠍⠂ ⠁⠪ ⠭⠌⠗⠌⠩⠂ ⠁⠪ ⠋⠊⠐⠟⠌⠭⠉ ⠁⠪ ⠫⠊⠐⠺⠌⠗⠆']
+### A doubled consonantal waw before a holam-waw or a shuruq
+  - ['הַוּ֑וֹת', '⠓⠉⠐⠺⠪⠹⠆']
+  - ['וְיִשְׁתַּחֲוּ֥וּ', '⠺⠄⠚⠊⠩⠄⠳⠉⠭⠒⠐⠺⠬']
 
-## Alternate holam-waw character orders
+## Holam male written as holam + waw (holam on the preceding consonant)
+### Logos Bible Software, BHS (SESB): Psalm 23:1 heading and Psalm 1:2
   - ['23 1 ‮מִזְמֹ֥ור', '⠼⠃⠉ ⠼⠁ ⠍⠊⠵⠄⠍⠪⠗']
   - ['מִזְמ֥וֹר', '⠍⠊⠵⠄⠍⠪⠗']
+  - ['כִּ֤י אִ֥ם בְּתֹורַ֥ת יְהוָ֗ה חֶ֫פְצֹ֥ו וּֽבְתֹורָתֹ֥ו יֶהְגֶּ֗ה יֹומָ֥ם וָלָֽיְלָה׃', '⠅⠔ ⠁⠊⠍ ⠃⠄⠹⠪⠗⠉⠹ ⠚⠄⠓⠺⠣⠓ ⠭⠑⠋⠄⠮⠪ ⠬⠧⠄⠹⠪⠗⠣⠹⠪ ⠚⠑⠓⠄⠐⠛⠑⠓ ⠚⠪⠍⠣⠍ ⠺⠣⠇⠣⠚⠄⠇⠣⠓⠲']
+### ETCBC BHSA text-fabric: Genesis 1:5
+  - ['וַיִּקְרָ֨א אֱלֹהִ֤ים׀ לָאֹור֙ יֹ֔ום וְלַחֹ֖שֶׁךְ קָ֣רָא לָ֑יְלָה וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר יֹ֥ום אֶחָֽד׃', '⠺⠉⠐⠚⠊⠟⠄⠗⠣⠁ ⠁⠢⠇⠕⠓⠔⠍⠸ ⠇⠣⠁⠪⠗ ⠚⠪⠍⠂ ⠺⠄⠇⠉⠭⠕⠩⠑⠡⠄ ⠟⠣⠗⠣⠁ ⠇⠣⠚⠄⠇⠣⠓⠆ ⠺⠉⠚⠄⠓⠔⠤⠫⠑⠗⠑⠧ ⠺⠉⠚⠄⠓⠔⠤⠧⠕⠟⠑⠗ ⠚⠪⠍ ⠁⠑⠭⠣⠙⠲']
+### German Bible Society BHS (die-bibel.de, IBEP): Proverbs 22:7, holam after the shin dot and after the waw's own vowel
+  - ['עָ֭שִׁיר בְּרָשִׁ֣ים יִמְשֹׁ֑ול וְעֶ֥בֶד ל֝וֶֹ֗ה לְאִ֣ישׁ מַלְוֶֽה׃', '⠫⠣⠩⠔⠗ ⠃⠄⠗⠣⠩⠔⠍ ⠚⠊⠍⠄⠩⠪⠇⠆ ⠺⠄⠫⠑⠧⠑⠙ ⠇⠕⠺⠑⠓ ⠇⠄⠁⠔⠩ ⠍⠉⠇⠄⠺⠑⠓⠲']
+### doubled consonantal waw before a holam male
+  - ['הַוֹּות', '⠓⠉⠐⠺⠪⠹']
+### mater waw followed by mappiq he
+  - ['אֱלֹוהַּ', '⠁⠢⠇⠪⠘⠓⠉']
+### mater waw before maqaf
+  - ['כְּמֹו־אֵ֣שׁ', '⠅⠄⠍⠪⠤⠁⠌⠩']
+### holam haser followed by a consonantal waw
+  - ['יְהֹוָה', '⠚⠄⠓⠕⠺⠣⠓']
+  - ['לֹוֶה', '⠇⠕⠺⠑⠓']
+### holam written after the waw's own vowel
+  - ['יְהוָֹ֖ה', '⠚⠄⠓⠕⠺⠣⠓']
+### holam written before the waw's own vowel
+  - ['קוָֹֽי', '⠟⠕⠺⠣⠚']
 
 ## Test of consonantal waw followed by holam
   - ['עֲוֹנִ֖י', '⠫⠒⠺⠕⠝⠔']
   - ['צַוֹּתוֹ', '⠮⠉⠐⠺⠕⠹⠪']
   - ['בְּצַוֹּ֥ת', '⠃⠄⠮⠉⠐⠺⠕⠹']
 
+## A yod carrying a vowel of its own after hireq or tsere is a consonant
+### German Bible Society BHS (die-bibel.de): Ezra 10:21, tsere before a consonantal yod without dagesh
+  - ['וּמִבְּנֵ֖י חָרִ֑ם מַעֲשֵׂיָ֤ה וְאֵֽלִיָּה֙ וּֽשְׁמַֽעְיָ֔ה וִיחִיאֵ֖ל וְעֻזִיָּֽה׃', '⠬⠍⠊⠃⠄⠝⠼ ⠭⠣⠗⠊⠍⠆ ⠍⠉⠫⠒⠱⠌⠚⠣⠓ ⠺⠄⠁⠌⠇⠊⠐⠚⠣⠓ ⠬⠩⠄⠍⠉⠫⠄⠚⠣⠓⠂ ⠺⠔⠭⠔⠁⠌⠇ ⠺⠄⠫⠥⠵⠊⠐⠚⠣⠓⠲']
+### tsere before a consonantal yod
+  - ['מַעֲשֵׂיָה', '⠍⠉⠫⠒⠱⠌⠚⠣⠓']
+  - ['מֵיְהוָה', '⠍⠌⠚⠄⠓⠺⠣⠓']
+### hireq before a consonantal yod
+  - ['אֲדֹנִיָהוּ', '⠁⠒⠙⠕⠝⠊⠚⠣⠓⠬']
+  - ['בִיְזְרְעֶאל', '⠧⠊⠚⠄⠵⠄⠗⠄⠫⠑⠁⠇']
+### the second yod remains a mater
+  - ['מִפְּנִיִים', '⠍⠊⠏⠄⠝⠊⠚⠔⠍']
+### furtive patah written on the yod
+  - ['הוֹפִיַע', '⠓⠪⠋⠊⠚⠉⠫']
+### a yod with dagesh is unaffected
+  - ['וְאֵלִיָּה', '⠺⠄⠁⠌⠇⠊⠐⠚⠣⠓']
+  - ['בְלִיָּעַל', '⠧⠄⠇⠊⠐⠚⠣⠫⠉⠇']
+
 ## Tests of sin and shin with dagesh and vowels
   - ['אַשּׁ֑וּר', '⠁⠉⠐⠩⠬⠗⠆']
   - ['לְאִשָּׁ֑ה', '⠇⠄⠁⠊⠐⠩⠣⠓⠆']
   - ['מִשֹּׂנְאָ֑י', '⠍⠊⠐⠱⠕⠝⠄⠁⠣⠚⠆']
+## Meteg and rafe between the vowel and the shin dot (NFC order)
+  - ['הָשַֽׁב', '⠓⠣⠩⠉⠧']
+  - ['הָשַּֽׁב', '⠓⠣⠐⠩⠉⠧']
+  - ['הָשַֿׁב', '⠓⠣⠩⠉⠧']
+## Nehemiah 3:24 from the German Bible Society BHS (die-bibel.de)
+  - ['הוֹשֵׁ֥עַ חֲנַנְיָ֖ה חַשּֽׁוּב׃', '⠓⠪⠩⠌⠫⠉ ⠭⠒⠝⠉⠝⠄⠚⠣⠓ ⠭⠉⠐⠩⠬⠧⠲']
 
 ## Tests of longer text
   - ['וְהָאָ֗רֶץ הָיְתָ֥ה תֹ֙הוּ֙ וָבֹ֔הוּ וְחֹ֖שֶׁךְ עַל־פְּנֵ֣י תְה֑וֹם וְר֣וּחַ אֱלֹהִ֔ים מְרַחֶ֖פֶת עַל־פְּנֵ֥י הַמָּֽיִם׃', '⠺⠄⠓⠣⠁⠣⠗⠑⠮ ⠓⠣⠚⠄⠹⠣⠓ ⠹⠕⠓⠬ ⠺⠣⠧⠕⠓⠬⠂ ⠺⠄⠭⠕⠩⠑⠡⠄ ⠫⠉⠇⠤⠏⠄⠝⠼ ⠹⠄⠓⠪⠍⠆ ⠺⠄⠗⠬⠭⠉ ⠁⠢⠇⠕⠓⠔⠍⠂ ⠍⠄⠗⠉⠭⠑⠋⠑⠹ ⠫⠉⠇⠤⠏⠄⠝⠼ ⠓⠉⠐⠍⠣⠚⠊⠍⠲']
@@ -381,6 +439,8 @@ tests:
   - ["וְרוֹמַמְתִּוְהֵם", "⠺⠄⠗⠪⠍⠉⠍⠄⠳⠊⠺⠄⠓⠌⠍"]
   - ["פָּשְׁעוּ", "⠏⠣⠩⠄⠫⠬"]
   - ["בִי", "⠧⠔"]
+  # Consonantal yod after tsere
+  - ['מַעֲשֵׂיָה', '⠍⠉⠫⠒⠱⠌⠚⠣⠓']
 
   # Tests from Tractate Peah from Sefaria.org.
   - ["אֵלּוּ", "⠁⠌⠐⠇⠬"]
@@ -399,6 +459,10 @@ tests:
   - ['וַתֵּבְךְּ', '⠺⠉⠳⠌⠧⠄⠅⠄']
   - ['וַתֵּבְךְּ ', '⠺⠉⠳⠌⠧⠄⠅⠄ ']
 
+## Cantillation marks stay in place after post-accent signs
+# Genesis 42:24
+  - ['וַיֵּ֑בְךְּ', '⠺⠉⠐⠚⠌⠆⠧⠄⠅⠄']
+
 ## BFKT followed by shuruq
   - ['רְדָפוּךָ', '⠗⠄⠙⠣⠋⠬⠡⠣']
 
@@ -410,20 +474,54 @@ tests:
   - ['צִוָּ֥ה', '⠮⠊⠐⠺⠣⠨⠍⠓']
   - ['צִוִּיתִ֔ים', '⠮⠊⠐⠺⠔⠹⠂⠔⠍']
   - ['מִֽי־יָשׂ֣וּם אִלֵּ֔ם א֣וֹ חֵרֵ֔שׁ א֥וֹ פִקֵּ֖חַ א֣וֹ עִוֵּ֑ר', '⠍⠈⠔⠤⠚⠣⠱⠨⠥⠬⠍ ⠁⠊⠐⠇⠌⠂⠍ ⠁⠨⠥⠪ ⠭⠌⠗⠌⠂⠩ ⠁⠨⠍⠪ ⠋⠊⠐⠟⠌⠨⠞⠭⠉ ⠁⠨⠥⠪ ⠫⠊⠐⠺⠌⠆⠗']
+### A doubled consonantal waw before a holam-waw or a shuruq
+  - ['הַוּ֑וֹת', '⠓⠉⠐⠺⠆⠪⠹']
+  - ['וְיִשְׁתַּחֲוּ֥וּ', '⠺⠄⠚⠊⠩⠄⠳⠉⠭⠒⠐⠺⠨⠍⠬']
 
 ## Test of consonantal waw followed by holam
   - ['עֲוֹנִ֖י', '⠫⠒⠺⠕⠝⠨⠞⠔']
   - ['צַוֹּתוֹ', '⠮⠉⠐⠺⠕⠹⠪']
   - ['בְּצַוֹּ֥ת', '⠃⠄⠮⠉⠐⠺⠕⠨⠍⠹']
 
+## A yod carrying a vowel of its own after hireq or tsere is a consonant
+### accent on the yod's vowel
+  - ['מַעֲשֵׂיָ֛ה', '⠍⠉⠫⠒⠱⠌⠚⠣⠨⠧⠓']
+### accent between the hireq and the yod
+  - ['שְׁלִ֖יַחַ', '⠩⠄⠇⠊⠨⠞⠚⠉⠭⠉']
+
 ## Tests of sin and shin with dagesh and vowels
   - ['אַשּׁ֑וּר', '⠁⠉⠐⠩⠆⠬⠗']
   - ['לְאִשָּׁ֑ה', '⠇⠄⠁⠊⠐⠩⠣⠆⠓']
   - ['מִשֹּׂנְאָ֑י', '⠍⠊⠐⠱⠕⠝⠄⠁⠣⠆⠚']
+## Meteg and rafe between the vowel and the shin dot (NFC order)
+  - ['הָשַֽׁב', '⠓⠣⠩⠉⠈⠧']
+  - ['הָשַּֽׁב', '⠓⠣⠐⠩⠉⠈⠧']
+  - ['הָשַֿׁב', '⠓⠣⠩⠉⠘⠧']
+## Nehemiah 3:24 from the German Bible Society BHS (die-bibel.de)
+  - ['הוֹשֵׁ֥עַ חֲנַנְיָ֖ה חַשּֽׁוּב׃', '⠓⠪⠩⠌⠨⠍⠫⠉ ⠭⠒⠝⠉⠝⠄⠚⠣⠨⠞⠓ ⠭⠉⠐⠩⠈⠬⠧⠲']
 
-# Alternate holam-waw character orders
+## Holam male written as holam + waw (holam on the preceding consonant)
+### Logos Bible Software, BHS (SESB): Psalm 23:1 heading and Psalm 1:2
   - ['23 1 ‮מִזְמֹ֥ור', '⠼⠃⠉ ⠼⠁ ⠍⠊⠵⠄⠍⠨⠍⠪⠗']
   - ['מִזְמ֥וֹר', '⠍⠊⠵⠄⠍⠨⠍⠪⠗']
+  - ['כִּ֤י אִ֥ם בְּתֹורַ֥ת יְהוָ֗ה חֶ֫פְצֹ֥ו וּֽבְתֹורָתֹ֥ו יֶהְגֶּ֗ה יֹומָ֥ם וָלָֽיְלָה׃', '⠅⠨⠓⠔ ⠁⠊⠨⠍⠍ ⠃⠄⠹⠪⠗⠉⠨⠍⠹ ⠚⠄⠓⠺⠣⠨⠗⠓ ⠭⠑⠨⠕⠋⠄⠮⠨⠍⠪ ⠬⠈⠧⠄⠹⠪⠗⠣⠹⠨⠍⠪ ⠚⠑⠓⠄⠐⠛⠑⠨⠗⠓ ⠚⠪⠍⠣⠨⠍⠍ ⠺⠣⠇⠣⠈⠚⠄⠇⠣⠓⠲']
+### ETCBC BHSA text-fabric: Genesis 1:5
+  - ['וַיִּקְרָ֨א אֱלֹהִ֤ים׀ לָאֹור֙ יֹ֔ום וְלַחֹ֖שֶׁךְ קָ֣רָא לָ֑יְלָה וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר יֹ֥ום אֶחָֽד׃', '⠺⠉⠐⠚⠊⠟⠄⠗⠣⠨⠏⠁ ⠁⠢⠇⠕⠓⠨⠓⠔⠍⠸ ⠇⠣⠁⠪⠗⠨⠏ ⠚⠂⠪⠍ ⠺⠄⠇⠉⠭⠕⠨⠞⠩⠑⠡⠄ ⠟⠣⠨⠥⠗⠣⠁ ⠇⠣⠆⠚⠄⠇⠣⠓ ⠺⠉⠈⠚⠄⠓⠔⠤⠫⠑⠨⠍⠗⠑⠧ ⠺⠉⠈⠚⠄⠓⠔⠤⠧⠕⠨⠞⠟⠑⠗ ⠚⠨⠍⠪⠍ ⠁⠑⠭⠣⠈⠙⠲']
+### German Bible Society BHS (die-bibel.de, IBEP): Proverbs 22:7, holam after the shin dot and after the waw's own vowel
+  - ['עָ֭שִׁיר בְּרָשִׁ֣ים יִמְשֹׁ֑ול וְעֶ֥בֶד ל֝וֶֹ֗ה לְאִ֣ישׁ מַלְוֶֽה׃', '⠫⠣⠨⠊⠩⠔⠗ ⠃⠄⠗⠣⠩⠨⠥⠔⠍ ⠚⠊⠍⠄⠩⠆⠪⠇ ⠺⠄⠫⠑⠨⠍⠧⠑⠙ ⠇⠨⠡⠕⠺⠑⠨⠗⠓ ⠇⠄⠁⠨⠥⠔⠩ ⠍⠉⠇⠄⠺⠑⠈⠓⠲']
+### doubled consonantal waw before a holam male
+  - ['הַוֹּות', '⠓⠉⠐⠺⠪⠹']
+### mater waw followed by mappiq he
+  - ['אֱלֹוהַּ', '⠁⠢⠇⠪⠘⠓⠉']
+### mater waw before maqaf
+  - ['כְּמֹו־אֵ֣שׁ', '⠅⠄⠍⠪⠤⠁⠌⠨⠥⠩']
+### holam haser followed by a consonantal waw
+  - ['יְהֹוָה', '⠚⠄⠓⠕⠺⠣⠓']
+  - ['לֹוֶה', '⠇⠕⠺⠑⠓']
+### holam written after the waw's own vowel
+  - ['יְהוָֹ֖ה', '⠚⠄⠓⠕⠺⠣⠨⠞⠓']
+### holam written before the waw's own vowel
+  - ['קוָֹֽי', '⠟⠕⠺⠣⠈⠚']
 
   ## Tests of longer text
   - ['וְהָאָ֗רֶץ הָיְתָ֥ה תֹ֙הוּ֙ וָבֹ֔הוּ וְחֹ֖שֶׁךְ עַל־פְּנֵ֣י תְה֑וֹם וְר֣וּחַ אֱלֹהִ֔ים מְרַחֶ֖פֶת עַל־פְּנֵ֥י הַמָּֽיִם׃', '⠺⠄⠓⠣⠁⠣⠨⠗⠗⠑⠮ ⠓⠣⠚⠄⠹⠣⠨⠍⠓ ⠹⠕⠨⠏⠓⠬⠨⠏ ⠺⠣⠧⠕⠂⠓⠬ ⠺⠄⠭⠕⠨⠞⠩⠑⠡⠄ ⠫⠉⠇⠤⠏⠄⠝⠨⠥⠼ ⠹⠄⠓⠆⠪⠍ ⠺⠄⠗⠨⠥⠬⠭⠉ ⠁⠢⠇⠕⠓⠂⠔⠍ ⠍⠄⠗⠉⠭⠑⠨⠞⠋⠑⠹ ⠫⠉⠇⠤⠏⠄⠝⠨⠍⠼ ⠓⠉⠐⠍⠣⠈⠚⠊⠍⠲']
@@ -468,6 +566,10 @@ tests:
   - ['וַתֵּבְךְּ', '⠺⠉⠳⠌⠧⠅']
   - ['וַתֵּבְךְּ ', '⠺⠉⠳⠌⠧⠅ ']
 
+## Etnahta moves across post-accent signs to the end of the word
+# Genesis 42:24
+  - ['וַיֵּ֑בְךְּ', '⠺⠉⠚⠌⠧⠅⠆']
+
 ## BFKT followed by shuruq
   - ['רְדָפוּךָ', '⠗⠙⠣⠋⠬⠡⠣']
 
@@ -479,18 +581,50 @@ tests:
   - ['צִוָּ֥ה', '⠮⠊⠺⠣⠓']
   - ['צִוִּיתִ֔ים', '⠮⠊⠺⠔⠹⠔⠍']
   - ['מִֽי־יָשׂ֣וּם אִלֵּ֔ם א֣וֹ חֵרֵ֔שׁ א֥וֹ פִקֵּ֖חַ א֣וֹ עִוֵּ֑ר', '⠍⠔⠤⠚⠣⠱⠬⠍ ⠁⠊⠇⠌⠍ ⠁⠪ ⠭⠌⠗⠌⠩ ⠁⠪ ⠋⠊⠟⠌⠭⠉ ⠁⠪ ⠫⠊⠺⠌⠗⠆']
+### A doubled consonantal waw before a holam-waw or a shuruq
+  - ['הַוּ֑וֹת', '⠓⠉⠺⠪⠹⠆']
+  - ['וְיִשְׁתַּחֲוּ֥וּ', '⠺⠚⠊⠩⠳⠉⠭⠒⠺⠬']
 
-## Alternate holam-waw character orders
+## Holam male written as holam + waw (holam on the preceding consonant)
+### Logos Bible Software, BHS (SESB): Psalm 23:1 heading and Psalm 1:2
   - ['23 1 ‮מִזְמֹ֥ור', '⠼⠃⠉ ⠼⠁ ⠍⠊⠵⠍⠪⠗']
   - ['מִזְמ֥וֹר', '⠍⠊⠵⠍⠪⠗']
+  - ['כִּ֤י אִ֥ם בְּתֹורַ֥ת יְהוָ֗ה חֶ֫פְצֹ֥ו וּֽבְתֹורָתֹ֥ו יֶהְגֶּ֗ה יֹומָ֥ם וָלָֽיְלָה׃', '⠅⠔ ⠁⠊⠍ ⠃⠹⠪⠗⠉⠹ ⠚⠓⠺⠣⠓ ⠭⠑⠋⠮⠪ ⠬⠧⠹⠪⠗⠣⠹⠪ ⠚⠑⠓⠛⠑⠓ ⠚⠪⠍⠣⠍ ⠺⠣⠇⠣⠚⠇⠣⠓⠲']
+### ETCBC BHSA text-fabric: Genesis 1:5
+  - ['וַיִּקְרָ֨א אֱלֹהִ֤ים׀ לָאֹור֙ יֹ֔ום וְלַחֹ֖שֶׁךְ קָ֣רָא לָ֑יְלָה וַֽיְהִי־עֶ֥רֶב וַֽיְהִי־בֹ֖קֶר יֹ֥ום אֶחָֽד׃', '⠺⠉⠚⠊⠟⠗⠣⠁ ⠁⠢⠇⠕⠓⠔⠍⠸ ⠇⠣⠁⠪⠗ ⠚⠪⠍ ⠺⠇⠉⠭⠕⠩⠑⠡ ⠟⠣⠗⠣⠁ ⠇⠣⠚⠇⠣⠓⠆ ⠺⠉⠚⠓⠔⠤⠫⠑⠗⠑⠧ ⠺⠉⠚⠓⠔⠤⠧⠕⠟⠑⠗ ⠚⠪⠍ ⠁⠑⠭⠣⠙⠲']
+### German Bible Society BHS (die-bibel.de, IBEP): Proverbs 22:7, holam after the shin dot and after the waw's own vowel
+  - ['עָ֭שִׁיר בְּרָשִׁ֣ים יִמְשֹׁ֑ול וְעֶ֥בֶד ל֝וֶֹ֗ה לְאִ֣ישׁ מַלְוֶֽה׃', '⠫⠣⠩⠔⠗ ⠃⠗⠣⠩⠔⠍ ⠚⠊⠍⠩⠪⠇⠆ ⠺⠫⠑⠧⠑⠙ ⠇⠕⠺⠑⠓ ⠇⠁⠔⠩ ⠍⠉⠇⠺⠑⠓⠲']
+### doubled consonantal waw before a holam male
+  - ['הַוֹּות', '⠓⠉⠺⠪⠹']
+### mater waw followed by mappiq he
+  - ['אֱלֹוהַּ', '⠁⠢⠇⠪⠘⠓⠉']
+### mater waw before maqaf
+  - ['כְּמֹו־אֵ֣שׁ', '⠅⠍⠪⠤⠁⠌⠩']
+### holam haser followed by a consonantal waw
+  - ['יְהֹוָה', '⠚⠓⠕⠺⠣⠓']
+  - ['לֹוֶה', '⠇⠕⠺⠑⠓']
+### holam written after the waw's own vowel
+  - ['יְהוָֹ֖ה', '⠚⠓⠕⠺⠣⠓']
+### holam written before the waw's own vowel
+  - ['קוָֹֽי', '⠟⠕⠺⠣⠚']
 
 ## Test of consonantal waw followed by holam
   - ['עֲוֹנִ֖י', '⠫⠒⠺⠕⠝⠔']
+
+## A yod carrying a vowel of its own after hireq or tsere is a consonant
+  - ['מַעֲשֵׂיָה', '⠍⠉⠫⠒⠱⠌⠚⠣⠓']
+  - ['אֲדֹנִיָהוּ', '⠁⠒⠙⠕⠝⠊⠚⠣⠓⠬']
 
 ## Tests of sin and shin with dagesh and vowels
   - ['אַשּׁ֑וּר', '⠁⠉⠩⠬⠗⠆']
   - ['לְאִשָּׁ֑ה', '⠇⠁⠊⠩⠣⠓⠆']
   - ['מִשֹּׂנְאָ֑י', '⠍⠊⠱⠕⠝⠁⠣⠚⠆']
+## Meteg and rafe between the vowel and the shin dot (NFC order)
+  - ['הָשַֽׁב', '⠓⠣⠩⠉⠧']
+  - ['הָשַּֽׁב', '⠓⠣⠩⠉⠧']
+  - ['הָשַֿׁב', '⠓⠣⠩⠉⠧']
+## Nehemiah 3:24 from the German Bible Society BHS (die-bibel.de)
+  - ['הוֹשֵׁ֥עַ חֲנַנְיָ֖ה חַשּֽׁוּב׃', '⠓⠪⠩⠌⠫⠉ ⠭⠒⠝⠉⠝⠚⠣⠓ ⠭⠉⠩⠬⠧⠲']
 
   ## Tests of longer text
   - ['וְהָאָ֗רֶץ הָיְתָ֥ה תֹ֙הוּ֙ וָבֹ֔הוּ וְחֹ֖שֶׁךְ עַל־פְּנֵ֣י תְה֑וֹם וְר֣וּחַ אֱלֹהִ֔ים מְרַחֶ֖פֶת עַל־פְּנֵ֥י הַמָּֽיִם׃', '⠺⠓⠣⠁⠣⠗⠑⠮ ⠓⠣⠚⠹⠣⠓ ⠹⠕⠓⠬ ⠺⠣⠧⠕⠓⠬ ⠺⠭⠕⠩⠑⠡ ⠫⠉⠇⠤⠏⠝⠼ ⠹⠓⠪⠍⠆ ⠺⠗⠬⠭⠉ ⠁⠢⠇⠕⠓⠔⠍ ⠍⠗⠉⠭⠑⠋⠑⠹ ⠫⠉⠇⠤⠏⠝⠼ ⠓⠉⠍⠣⠚⠊⠍⠲']
