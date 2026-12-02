@@ -3,8 +3,8 @@
 Copied verbatim from `upstream/liblouis-<version>/tests/braille-specs/`. Re-copy when the upstream
 version is bumped; the diff is the set of expectations that changed.
 
-150 specs are here, from liblouis 3.39.0, covering roughly 80 languages, and they check 229,424
-cases. Upstream ships 160.
+153 specs are here, from liblouis 3.40.0, covering roughly 80 languages. The case count was last
+measured at 229,424 against 3.39.0 and has not been re-measured. Upstream ships 162.
 
 Everything upstream has added since the original 3.33.0 selection has now been tried, and every
 spec upstream ships now parses here. What is left out is left out on purpose or because the

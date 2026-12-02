@@ -7,8 +7,8 @@
     each property on one line in the form <Name>value</Name>.
   -->
   <PropertyGroup>
-    <LiblouisVersion>3.39.0</LiblouisVersion>
-    <LiblouisTarballSha384>f6a82ea69f4539371ab6253ec46827de1656acacb6768b3eefbde58a89b604a02981b35fd2ad718bd23b2d8d12a49948</LiblouisTarballSha384>
+    <LiblouisVersion>3.40.0</LiblouisVersion>
+    <LiblouisTarballSha384>d1054e694c7f9de7b6f8c6cfdfebc5e76546415447dc71c27315864507767ec10f1d1a340cd63a0b2bb759f11ace8cfd</LiblouisTarballSha384>
   </PropertyGroup>
 
   <!--
