@@ -107,6 +107,44 @@ jobs:
           -warnaserror
           -p:RestoreAdditionalProjectSources=${{ github.workspace }}/local-feed
 
+  # Upstream's dictionary harnesses: nearly two million cases, about two minutes a run. A job of their
+  # own rather than a step in test, so they run beside it instead of after it and a failure among
+  # them is reported apart from the main suite. They are read from the release stage_tables.sh
+  # downloads, so that step is what puts them on the runner.
+  dictionary-test:
+    name: dictionary test (${{ matrix.os }})
+    needs: [native-linux, native-macos]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+
+      - name: Collect runtime packages into a local feed
+        uses: actions/download-artifact@v8
+        with:
+          pattern: packages-native-*
+          merge-multiple: true
+          path: local-feed
+
+      - name: Stage upstream tables and specs
+        shell: bash
+        run: ./build/stage_tables.sh
+
+      - name: Test
+        run: >
+          dotnet test LibLouis.NET.DictionaryTest/LibLouis.NET.DictionaryTest.csproj
+          --configuration Release
+          -warnaserror
+          -p:RestoreAdditionalProjectSources=${{ github.workspace }}/local-feed
+
   # Managed packages. Split from native-linux because building LibLouis.NET resolves
   # runtime.liblouis, which depends on the macOS packages the container cannot produce.
   managed:
@@ -151,7 +189,7 @@ jobs:
   publish:
     name: publish to GitHub Packages
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [native-linux, native-macos, test, managed]
+    needs: [native-linux, native-macos, test, dictionary-test, managed]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-dotnet@v6
