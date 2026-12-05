@@ -56,7 +56,6 @@ public class BrailleSpecTests(ITestOutputHelper output)
             ["test option: outputPos"] = 5070,
             ["test option: typeform"] = 629,
             ["testmode: display"] = 5,
-            ["testmode: hyphenate"] = 2292,
         };
 
         var actual = new SortedDictionary<string, int>(StringComparer.Ordinal);
