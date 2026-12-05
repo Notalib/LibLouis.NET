@@ -86,8 +86,10 @@ internal static class BrailleSpecRunner
         foreach (BrailleSpecCase testCase in spec.Cases)
         {
             string table = ResolveTable(testCase, TableCache.Value);
-            string? actual = Run(testCase, table);
-            bool matched = actual == testCase.Expected;
+            Outcome actual = Run(testCase, table);
+            bool matched = actual.Output == testCase.Expected &&
+                PositionsMatch(testCase.ExpectedOutputPositions, actual.OutputPositions) &&
+                PositionsMatch(testCase.ExpectedInputPositions, actual.InputPositions);
             checkedCount++;
 
             if (testCase.ExpectedToFail)
@@ -101,7 +103,7 @@ internal static class BrailleSpecRunner
             }
             else if (!matched)
             {
-                mismatches.Add($"{testCase}\n      actual: {Describe(actual)}");
+                mismatches.Add($"{testCase}\n      actual: {Describe(actual, testCase)}");
             }
         }
 
@@ -124,7 +126,16 @@ internal static class BrailleSpecRunner
             ? "no entries skipped"
             : $"{skipped.Values.Sum()} entries skipped ({string.Join(", ", skipped.Select(s => $"{s.Key}: {s.Value}"))})";
 
-    private static string? Run(BrailleSpecCase testCase, string table)
+    /// <summary>
+    /// What a case produced. The positions are widechar indices, as the specs write them, and are
+    /// only collected for a case that expects them.
+    /// </summary>
+    private sealed record Outcome(string? Output, int[]? OutputPositions = null, int[]? InputPositions = null);
+
+    private static bool PositionsMatch(IReadOnlyList<int>? expected, int[]? actual) =>
+        expected is null || (actual is not null && expected.SequenceEqual(actual));
+
+    private static Outcome Run(BrailleSpecCase testCase, string table)
     {
         string display = ResolveDisplayTable(testCase.DisplayTable);
         int outputLength = Math.Max(testCase.Input.Length, testCase.Expected.Length) * 4;
@@ -137,12 +148,30 @@ internal static class BrailleSpecRunner
         // Everywhere else the display table goes in front of the translation table in one list,
         // which is the same translation upstream gets, and keeps the wrapper itself under test.
         string[] tables = [display, table];
+        bool backward = testCase.Direction == TestDirection.Backward;
 
         try
         {
-            return testCase.Direction == TestDirection.Forward
-                ? LibLouis.Instance.Translate(tables, testCase.Input, outputLength, null, TranslationMode.Regular)
-                : LibLouis.Instance.BackTranslate(tables, testCase.Input, outputLength, null, TranslationMode.Regular);
+            if (testCase.ExpectedOutputPositions is null && testCase.ExpectedInputPositions is null)
+            {
+                return new Outcome(backward
+                    ? LibLouis.Instance.BackTranslate(tables, testCase.Input, outputLength, null, TranslationMode.Regular)
+                    : LibLouis.Instance.Translate(tables, testCase.Input, outputLength, null, TranslationMode.Regular));
+            }
+
+            int[] outputPositions = new int[testCase.Input.Length];
+            int[] inputPositions = new int[outputLength];
+
+            TranslatedString result = backward
+                ? LibLouis.Instance.BackTranslate(
+                    tables, testCase.Input, outputLength, null, outputPositions, inputPositions, 0, TranslationMode.Regular)
+                : LibLouis.Instance.Translate(
+                    tables, testCase.Input, outputLength, null, outputPositions, inputPositions, 0, TranslationMode.Regular);
+
+            return new Outcome(
+                result.Output,
+                ToWidecharPositions(result.OutputPosition, testCase.Input, result.Output),
+                ToWidecharPositions(result.InputPosition, result.Output, testCase.Input));
         }
         catch (LibLouisException ex)
         {
@@ -150,8 +179,52 @@ internal static class BrailleSpecRunner
             // these xfail, and letting it throw would stop the whole file at the first one. The
             // message is carried into the comparison so a failure says why, rather than only that
             // nothing came back.
-            return $"<translation failed: {ex.Message}>";
+            return new Outcome($"<translation failed: {ex.Message}>");
         }
+    }
+
+    /// <summary>
+    /// Turns a position array the wrapper reports back into the widechar indices the specs use.
+    /// </summary>
+    /// <remarks>
+    /// The wrapper reports UTF-16 indices, one entry per char of <paramref name="from"/>, both
+    /// halves of a surrogate pair carrying the same value. liblouis and the specs count whole
+    /// characters, so this keeps one entry per character of <paramref name="from"/> and maps each
+    /// value from a char index into <paramref name="to"/> to a character index. For BMP text it
+    /// changes nothing, which is all the current specs contain, but the specs mean characters.
+    /// </remarks>
+    private static int[] ToWidecharPositions(int[] utf16Positions, string from, string to)
+    {
+        int[] characterOf = CharacterIndices(to);
+        var positions = new List<int>();
+
+        for (int i = 0; i < from.Length; i += char.IsSurrogatePair(from, i) ? 2 : 1)
+        {
+            positions.Add(characterOf[utf16Positions[i]]);
+        }
+
+        return [.. positions];
+    }
+
+    // For every char index into a string, and the index one past its end, the index of the
+    // character it falls in.
+    private static int[] CharacterIndices(string value)
+    {
+        int[] characterOf = new int[value.Length + 1];
+        int character = 0;
+
+        for (int i = 0; i < value.Length; i++)
+        {
+            characterOf[i] = character;
+
+            if (!char.IsHighSurrogate(value[i]) || i + 1 == value.Length || !char.IsLowSurrogate(value[i + 1]))
+            {
+                character++;
+            }
+        }
+
+        characterOf[value.Length] = character;
+        return characterOf;
     }
 
     /// <summary>
@@ -171,7 +244,7 @@ internal static class BrailleSpecRunner
         !display.Contains('\n', StringComparison.Ordinal) &&
         display.Split(',').Any(name => !name.Trim().EndsWith(".dis", StringComparison.OrdinalIgnoreCase));
 
-    private static string RunWithSeparateDisplayTable(
+    private static Outcome RunWithSeparateDisplayTable(
         BrailleSpecCase testCase, string table, string display, int outputLength)
     {
         uint[] input = testCase.Input.EnumerateRunes().Select(r => (uint)r.Value).ToArray();
@@ -181,15 +254,22 @@ internal static class BrailleSpecRunner
         byte[] tableList = SafeNativeMethods.Utf8(table);
         byte[] displayTableList = SafeNativeMethods.Utf8(display);
 
+        // Straight from liblouis, so already in widechars.
+        bool wantsPositions = testCase.ExpectedOutputPositions is not null || testCase.ExpectedInputPositions is not null;
+        int[]? outputPositions = wantsPositions ? new int[input.Length] : null;
+        int[]? inputPositions = wantsPositions ? new int[outputLength] : null;
+
         int succeeded = testCase.Direction == TestDirection.Forward
             ? SafeNativeMethods._lou_translate(
-                tableList, displayTableList, input, ref inputLength, output, ref outputCount, 0, 0, 0, 0, 0, 0, 0, 0)
+                tableList, displayTableList, input, ref inputLength, output, ref outputCount,
+                0, 0, outputPositions, inputPositions, 0, 0, 0, 0)
             : SafeNativeMethods._lou_backTranslate(
-                tableList, displayTableList, input, ref inputLength, output, ref outputCount, 0, 0, 0, 0, 0, 0, 0, 0);
+                tableList, displayTableList, input, ref inputLength, output, ref outputCount,
+                0, 0, outputPositions, inputPositions, 0, 0, 0, 0);
 
         if (succeeded == 0)
         {
-            return "<translation failed>";
+            return new Outcome("<translation failed>");
         }
 
         var result = new StringBuilder();
@@ -199,7 +279,7 @@ internal static class BrailleSpecRunner
             result.Append(new Rune(c).ToString());
         }
 
-        return result.ToString();
+        return new Outcome(result.ToString(), outputPositions, inputPositions?[..outputCount]);
     }
 
     // Every query from every spec is resolved once, up front, and shared by every spec's test, so
@@ -326,4 +406,27 @@ internal static class BrailleSpecRunner
         value is null
             ? "<translation failed>"
             : string.Concat(value.Select(c => c is >= ' ' and <= '~' ? c.ToString() : $"\\u{(int)c:X4}"));
+
+    // The positions are only shown where the case checks them, and then both sides, so a position
+    // failure on matching output says which list disagreed.
+    private static string Describe(Outcome actual, BrailleSpecCase testCase)
+    {
+        var description = new StringBuilder(Describe(actual.Output));
+
+        if (testCase.ExpectedOutputPositions is not null)
+        {
+            description.Append(
+                $"\n      outputPos: expected [{string.Join(", ", testCase.ExpectedOutputPositions)}], " +
+                $"actual [{string.Join(", ", actual.OutputPositions ?? [])}]");
+        }
+
+        if (testCase.ExpectedInputPositions is not null)
+        {
+            description.Append(
+                $"\n      inputPos: expected [{string.Join(", ", testCase.ExpectedInputPositions)}], " +
+                $"actual [{string.Join(", ", actual.InputPositions ?? [])}]");
+        }
+
+        return description.ToString();
+    }
 }
