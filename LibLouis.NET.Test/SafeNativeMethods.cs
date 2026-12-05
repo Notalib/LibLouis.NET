@@ -39,8 +39,9 @@ internal static class SafeNativeMethods
     /// </summary>
     /// <remarks>
     /// The buffers are uint[] because widechar is 4 bytes in the --enable-ucs4 build the runtime
-    /// packages ship. Positions, cursor, typeform, spacing and the rule trace are not needed by
-    /// the specs this is used for, and are passed as null.
+    /// packages ship, and the positions come back in widechars for the same reason. The cursor,
+    /// typeform, spacing and rule trace are not needed by the specs this is used for, and are
+    /// passed as null.
     /// </remarks>
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
     [DllImport("liblouis", EntryPoint = "_lou_translate")]
@@ -53,8 +54,8 @@ internal static class SafeNativeMethods
         ref int outlen,
         nint typeform,
         nint spacing,
-        nint outputPos,
-        nint inputPos,
+        int[]? outputPos,
+        int[]? inputPos,
         nint cursorPos,
         int mode,
         nint rules,
@@ -74,8 +75,8 @@ internal static class SafeNativeMethods
         ref int outlen,
         nint typeform,
         nint spacing,
-        nint outputPos,
-        nint inputPos,
+        int[]? outputPos,
+        int[]? inputPos,
         nint cursorPos,
         int mode,
         nint rules,

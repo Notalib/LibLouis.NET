@@ -22,7 +22,9 @@ public sealed record BrailleSpecCase(
     string Input,
     string Expected,
     TestDirection Direction,
-    bool ExpectedToFail)
+    bool ExpectedToFail,
+    IReadOnlyList<int>? ExpectedOutputPositions = null,
+    IReadOnlyList<int>? ExpectedInputPositions = null)
 {
     public override string ToString() =>
         $"{SpecFile}:{Line} {Direction} {Describe(Input)} -> {Describe(Expected)}";
@@ -277,10 +279,13 @@ public static class BrailleSpecReader
             var xfail = XFail.None;
             TestMode entryMode = mode;
             string? unsupported = unsupportedMode;
+            int[]? outputPositions = null;
+            int[]? inputPositions = null;
 
             if (parser.Current is MappingStart)
             {
-                (xfail, entryMode, unsupported) = ReadTestOptions(parser, mode, unsupportedMode);
+                (xfail, entryMode, unsupported, outputPositions, inputPositions) =
+                    ReadTestOptions(parser, mode, unsupportedMode);
             }
 
             parser.Consume<SequenceEnd>();
@@ -299,24 +304,31 @@ public static class BrailleSpecReader
                 // means the entry is already written braille-first, so it is not swapped. The
                 // backward leg of bothDirections is: the expected braille is the input, and the
                 // original text is what back translation should produce.
+                //
+                // The positions follow the same rule. outputPos has an entry per input character and
+                // inputPos one per output character, so the swapped leg swaps them as well
+                // (lou_checkyaml.c:929-932).
                 if (entryMode is TestMode.Forward or TestMode.BothDirections)
                 {
                     cases.Add(new BrailleSpecCase(
                         specFile, line, query, assertMatch, displayTable,
-                        input, expected, TestDirection.Forward, xfail.HasFlag(XFail.Forward)));
+                        input, expected, TestDirection.Forward, xfail.HasFlag(XFail.Forward),
+                        outputPositions, inputPositions));
                 }
 
                 if (entryMode == TestMode.Backward)
                 {
                     cases.Add(new BrailleSpecCase(
                         specFile, line, query, assertMatch, displayTable,
-                        input, expected, TestDirection.Backward, xfail.HasFlag(XFail.Backward)));
+                        input, expected, TestDirection.Backward, xfail.HasFlag(XFail.Backward),
+                        outputPositions, inputPositions));
                 }
                 else if (entryMode == TestMode.BothDirections)
                 {
                     cases.Add(new BrailleSpecCase(
                         specFile, line, query, assertMatch, displayTable,
-                        expected, input, TestDirection.Backward, xfail.HasFlag(XFail.Backward)));
+                        expected, input, TestDirection.Backward, xfail.HasFlag(XFail.Backward),
+                        inputPositions, outputPositions));
                 }
             }
         }
@@ -333,12 +345,14 @@ public static class BrailleSpecReader
         Both = Forward | Backward,
     }
 
-    private static (XFail XFail, TestMode Mode, string? Unsupported) ReadTestOptions(
-        IParser parser, TestMode mode, string? unsupportedMode)
+    private static (XFail XFail, TestMode Mode, string? Unsupported, int[]? OutputPositions, int[]? InputPositions)
+        ReadTestOptions(IParser parser, TestMode mode, string? unsupportedMode)
     {
         parser.Consume<MappingStart>();
 
         var xfail = XFail.None;
+        int[]? outputPositions = null;
+        int[]? inputPositions = null;
 
         // Kept apart from the mode: a testmode later in the same options may replace the mode, but
         // must not bring back an entry an unsupported option has already dropped.
@@ -358,13 +372,19 @@ public static class BrailleSpecReader
                     (mode, unsupportedMode) = ParseTestMode(parser.Consume<Scalar>().Value);
                     break;
 
+                case "outputPos":
+                    outputPositions = ReadPositions(parser);
+                    break;
+
+                case "inputPos":
+                    inputPositions = ReadPositions(parser);
+                    break;
+
                 // Options liblouis supports that this harness does not drive. Each changes what the
                 // expected output means, so running the case without honouring it would compare
                 // against the wrong thing. The value is consumed and the case dropped.
                 case "typeform":
                 case "mode":
-                case "inputPos":
-                case "outputPos":
                 case "cursorPos":
                 case "cursorOutPos":
                 case "maxOutputLength":
@@ -381,7 +401,27 @@ public static class BrailleSpecReader
 
         parser.Consume<MappingEnd>();
 
-        return (xfail, mode, unsupportedOption ?? unsupportedMode);
+        return (xfail, mode, unsupportedOption ?? unsupportedMode, outputPositions, inputPositions);
+    }
+
+    /// <summary>
+    /// An outputPos or inputPos list: widechar indices, which on the UCS-4 build the runtime
+    /// packages ship are code points (lou_checkyaml.c, read_inPos and read_outPos).
+    /// </summary>
+    private static int[] ReadPositions(IParser parser)
+    {
+        parser.Consume<SequenceStart>();
+
+        var positions = new List<int>();
+
+        while (parser.Current is not SequenceEnd)
+        {
+            positions.Add(int.Parse(parser.Consume<Scalar>().Value, NumberStyles.Integer, CultureInfo.InvariantCulture));
+        }
+
+        parser.Consume<SequenceEnd>();
+
+        return [.. positions];
     }
 
     /// <summary>
