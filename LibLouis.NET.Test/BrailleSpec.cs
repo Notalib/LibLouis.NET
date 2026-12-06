@@ -50,6 +50,12 @@ public enum TestDirection
 {
     Forward,
     Backward,
+
+    /// <summary>Hyphenate the input as text, and compare it marked up with its break points.</summary>
+    Hyphenate,
+
+    /// <summary>The same, with the input as braille.</summary>
+    HyphenateBraille,
 }
 
 /// <summary>
@@ -62,6 +68,8 @@ public enum TestMode
     Forward,
     Backward,
     BothDirections,
+    Hyphenate,
+    HyphenateBraille,
 
     /// <summary>A liblouis feature this harness recognises but does not drive yet.</summary>
     Unsupported,
@@ -227,9 +235,9 @@ public static class BrailleSpecReader
     }
 
     /// <summary>
-    /// hyphenate and display are liblouis features this harness does not drive yet — they map to
-    /// <c>Hyphenate</c> and <c>DotsToCharacters</c>/<c>CharactersToDots</c> — so they come back as
-    /// <see cref="TestMode.Unsupported"/>, named so the entries they drop can be counted. An
+    /// display is a liblouis feature this harness does not drive yet — it maps to
+    /// <c>DotsToCharacters</c>/<c>CharactersToDots</c> — so it comes back as
+    /// <see cref="TestMode.Unsupported"/>, named so the entries it drops can be counted. An
     /// unrecognised mode still throws.
     /// </summary>
     private static (TestMode Mode, string? Unsupported) ParseTestMode(string value) => value switch
@@ -237,7 +245,9 @@ public static class BrailleSpecReader
         "forward" => (TestMode.Forward, null),
         "backward" => (TestMode.Backward, null),
         "bothDirections" => (TestMode.BothDirections, null),
-        "hyphenate" or "hyphenateBraille" or "display" => (TestMode.Unsupported, $"testmode: {value}"),
+        "hyphenate" => (TestMode.Hyphenate, null),
+        "hyphenateBraille" => (TestMode.HyphenateBraille, null),
+        "display" => (TestMode.Unsupported, $"testmode: {value}"),
         _ => throw new NotSupportedException($"unsupported testmode '{value}'"),
     };
 
@@ -300,6 +310,17 @@ public static class BrailleSpecReader
 
             foreach ((string query, string? assertMatch) in tables)
             {
+                // A hyphenation entry is the word and the word marked up with its break points,
+                // checked against the translation table alone (lou_checkyaml.c:905-909).
+                if (entryMode is TestMode.Hyphenate or TestMode.HyphenateBraille)
+                {
+                    cases.Add(new BrailleSpecCase(
+                        specFile, line, query, assertMatch, displayTable,
+                        input, expected,
+                        entryMode == TestMode.Hyphenate ? TestDirection.Hyphenate : TestDirection.HyphenateBraille,
+                        xfail != XFail.None));
+                }
+
                 // Forward compares translate(input) with expected. An explicit backward testmode
                 // means the entry is already written braille-first, so it is not swapped. The
                 // backward leg of bothDirections is: the expected braille is the input, and the

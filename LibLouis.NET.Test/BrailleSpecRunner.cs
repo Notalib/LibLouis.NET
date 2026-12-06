@@ -137,6 +137,11 @@ internal static class BrailleSpecRunner
 
     private static Outcome Run(BrailleSpecCase testCase, string table)
     {
+        if (testCase.Direction is TestDirection.Hyphenate or TestDirection.HyphenateBraille)
+        {
+            return new Outcome(Hyphenate(testCase, table));
+        }
+
         string display = ResolveDisplayTable(testCase.DisplayTable);
         int outputLength = Math.Max(testCase.Input.Length, testCase.Expected.Length) * 4;
 
@@ -225,6 +230,60 @@ internal static class BrailleSpecRunner
 
         characterOf[value.Length] = character;
         return characterOf;
+    }
+
+    /// <summary>
+    /// Hyphenates the input and writes it out the way check_hyphenation does
+    /// (tools/brl_checks.c): a '-' before every character liblouis flags as a break point, and a
+    /// '|' for a '2', which it reports after an existing hyphen.
+    /// </summary>
+    /// <remarks>
+    /// Note that lou_checkyaml ignores what check_hyphenation returns, so upstream prints a
+    /// hyphenation mismatch and passes anyway. Here it fails like any other case.
+    /// </remarks>
+    private static string Hyphenate(BrailleSpecCase testCase, string table)
+    {
+        // lou_hyphenate's mode is 0 for text and anything else for braille. The wrapper types it as
+        // a TranslationMode, where 1 happens to be noContractions.
+        var mode = testCase.Direction == TestDirection.HyphenateBraille ? (TranslationMode)1 : TranslationMode.Regular;
+        string flags;
+
+        try
+        {
+            flags = LibLouis.Instance.Hyphenate([table], testCase.Input, mode);
+        }
+        catch (Exception ex) when (ex is LibLouisException or ArgumentException)
+        {
+            // The wrapper refuses a word of 100 characters or more before liblouis would.
+            return $"<hyphenation failed: {ex.Message}>";
+        }
+
+        // One flag per character, not per char: liblouis counts widechars.
+        Rune[] characters = [.. testCase.Input.EnumerateRunes()];
+
+        if (flags.Length != characters.Length || flags[0] != '0')
+        {
+            return $"<unexpected output from lou_hyphenate: {flags}>";
+        }
+
+        var result = new StringBuilder();
+        result.Append(characters[0].ToString());
+
+        for (int i = 1; i < characters.Length; i++)
+        {
+            if (flags[i] == '2')
+            {
+                result.Append('|');
+            }
+            else if (flags[i] != '0')
+            {
+                result.Append('-');
+            }
+
+            result.Append(characters[i].ToString());
+        }
+
+        return result.ToString();
     }
 
     /// <summary>
