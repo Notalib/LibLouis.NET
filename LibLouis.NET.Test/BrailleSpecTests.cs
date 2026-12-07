@@ -52,7 +52,6 @@ public class BrailleSpecTests(ITestOutputHelper output)
         {
             ["test option: expected_typeform"] = 17,
             ["test option: typeform"] = 629,
-            ["testmode: display"] = 5,
         };
 
         var actual = new SortedDictionary<string, int>(StringComparer.Ordinal);
