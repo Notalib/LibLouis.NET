@@ -182,9 +182,7 @@ internal static class BrailleSpecRunner
         string display = ResolveDisplayTable(testCase.DisplayTable);
         int outputLength = Math.Max(testCase.Input.Length, testCase.Expected.Length) * 4;
 
-        // The wrapper keeps the typeform liblouis writes back to itself, apart from dots 7 and 8, so
-        // a case that checks it goes to liblouis directly.
-        if (NamesTranslationTable(testCase.DisplayTable) || testCase.ExpectedTypeform is not null)
+        if (NamesTranslationTable(testCase.DisplayTable))
         {
             return RunWithSeparateDisplayTable(testCase, table, display, outputLength);
         }
@@ -193,12 +191,15 @@ internal static class BrailleSpecRunner
         // which is the same translation upstream gets, and keeps the wrapper itself under test.
         string[] tables = [display, table];
         bool backward = testCase.Direction == TestDirection.Backward;
-        TypeForm[]? typeform = Typeform(testCase, table);
+        // A case that expects a typeform starts from a blank one for liblouis to fill in, as
+        // liblouis only reports emphasis into a buffer it is given.
+        TypeForm[]? typeform = Typeform(testCase, table) ??
+            (testCase.ExpectedTypeform is not null ? new TypeForm[testCase.Input.EnumerateRunes().Count()] : null);
 
         try
         {
             if (testCase.ExpectedOutputPositions is null && testCase.ExpectedInputPositions is null &&
-                testCase.CursorPosition < 0)
+                testCase.CursorPosition < 0 && testCase.ExpectedTypeform is null)
             {
                 return new Outcome(backward
                     ? LibLouis.Instance.BackTranslate(tables, testCase.Input, outputLength, typeform, testCase.TranslationMode)
@@ -222,7 +223,8 @@ internal static class BrailleSpecRunner
                 result.Output,
                 ToWidecharPositions(result.OutputPosition, testCase.Input, result.Output),
                 ToWidecharPositions(result.InputPosition, result.Output, testCase.Input),
-                CharacterIndices(result.Output)[result.CursorPosition]);
+                CharacterIndices(result.Output)[result.CursorPosition],
+                result.OutputTypeForm is null ? null : ToWidecharTypeform(result.OutputTypeForm, result.Output));
         }
         catch (LibLouisException ex)
         {
@@ -255,6 +257,20 @@ internal static class BrailleSpecRunner
         }
 
         return [.. positions];
+    }
+
+    // The wrapper's typeform has one entry per char of the output; the specs mark one per
+    // character, so this keeps the entry of each character's first char.
+    private static TypeForm[] ToWidecharTypeform(TypeForm[] typeform, string output)
+    {
+        var characters = new List<TypeForm>();
+
+        for (int i = 0; i < output.Length; i += char.IsSurrogatePair(output, i) ? 2 : 1)
+        {
+            characters.Add(typeform[i]);
+        }
+
+        return [.. characters];
     }
 
     // The char index at which a string's character of the given index starts.
