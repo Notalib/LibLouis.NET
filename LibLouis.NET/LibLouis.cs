@@ -584,6 +584,7 @@ public class LibLouis
             CursorPosition = IsCursorAtEnd(input, cursorPosition) ? output.Length : mappedCursor,
             InputPosition = mappedInputPosition,
             OutputPosition = mappedOutputPosition,
+            OutputTypeForm = ExtractOutputTypeForm(typeFormBuffer, output),
         };
     }
 
@@ -800,6 +801,35 @@ public class LibLouis
         }
 
         return dots;
+    }
+
+    /// <summary>
+    /// Reads the emphasis a back-translation wrote into the scratch typeform buffer, one entry
+    /// per UTF-16 char of <paramref name="output"/>.
+    /// </summary>
+    /// <remarks>
+    /// The back-translation half of <see cref="PrepareTypeFormBuffer"/>: liblouis clears the
+    /// buffer, then gives every widechar it outputs the emphasis bits active at that point
+    /// (lou_backTranslateString.c, backTranslateString). Those are real TypeForm values, unlike
+    /// what a forward translation writes. Both halves of a surrogate pair get the value of the
+    /// widechar they make up.
+    /// </remarks>
+    private TypeForm[]? ExtractOutputTypeForm(TypeForm[]? typeFormBuffer, string output)
+    {
+        if (typeFormBuffer is null)
+        {
+            return null;
+        }
+
+        int[] widechars = WidecharOfUtf16Offset(output);
+        TypeForm[] typeform = new TypeForm[output.Length];
+
+        for (int t = 0; t < output.Length; t++)
+        {
+            typeform[t] = typeFormBuffer[widechars[t]];
+        }
+
+        return typeform;
     }
 
     /// <summary>
