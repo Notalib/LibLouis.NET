@@ -27,7 +27,8 @@ public sealed record BrailleSpecCase(
     IReadOnlyList<int>? ExpectedInputPositions = null,
     TranslationMode TranslationMode = TranslationMode.Regular,
     int CursorPosition = -1,
-    int ExpectedCursorPosition = -1)
+    int ExpectedCursorPosition = -1,
+    IReadOnlyList<KeyValuePair<string, string>>? Typeform = null)
 {
     public override string ToString() =>
         $"{SpecFile}:{Line} {Direction} {Describe(Input)} -> {Describe(Expected)}";
@@ -306,6 +307,7 @@ public static class BrailleSpecReader
             TranslationMode translationMode = options.TranslationMode;
             int cursor = options.CursorPosition;
             int expectedCursor = options.ExpectedCursorPosition;
+            IReadOnlyList<KeyValuePair<string, string>>? typeform = options.Typeform;
 
             // Counted once per dropped entry, under the construct that dropped it, so the tally says
             // how much of the spec went unchecked.
@@ -320,6 +322,13 @@ public static class BrailleSpecReader
             if (cursor >= 0 && entryMode == TestMode.BothDirections)
             {
                 throw new NotSupportedException($"{specFile}:{line}: cursorPos with testmode bothDirections");
+            }
+
+            // A typeform describes the input of a forward translation, so lou_checkyaml takes it
+            // nowhere else (read_options).
+            if (typeform is not null && entryMode != TestMode.Forward)
+            {
+                throw new NotSupportedException($"{specFile}:{line}: typeform with testmode {entryMode}");
             }
 
             foreach ((string query, string? assertMatch) in tables)
@@ -358,7 +367,7 @@ public static class BrailleSpecReader
                     cases.Add(new BrailleSpecCase(
                         specFile, line, query, assertMatch, displayTable,
                         input, expected, TestDirection.Forward, xfail.HasFlag(XFail.Forward),
-                        outputPositions, inputPositions, translationMode, cursor, expectedCursor));
+                        outputPositions, inputPositions, translationMode, cursor, expectedCursor, typeform));
                 }
 
                 if (entryMode == TestMode.Backward)
@@ -416,6 +425,8 @@ public static class BrailleSpecReader
         public int CursorPosition { get; set; } = -1;
 
         public int ExpectedCursorPosition { get; set; } = -1;
+
+        public IReadOnlyList<KeyValuePair<string, string>>? Typeform { get; set; }
     }
 
     private static void ReadTestOptions(IParser parser, EntryOptions options)
@@ -454,10 +465,13 @@ public static class BrailleSpecReader
                     (options.CursorPosition, options.ExpectedCursorPosition) = ReadCursorPosition(parser);
                     break;
 
+                case "typeform":
+                    options.Typeform = ReadTypeform(parser);
+                    break;
+
                 // Options liblouis supports that this harness does not drive. Each changes what the
                 // expected output means, so running the case without honouring it would compare
                 // against the wrong thing. The value is consumed and the case dropped.
-                case "typeform":
                 case "cursorOutPos":
                 case "maxOutputLength":
                 case "realInputLength":
@@ -491,6 +505,28 @@ public static class BrailleSpecReader
         parser.Consume<SequenceEnd>();
 
         return (cursor, expected);
+    }
+
+    /// <summary>
+    /// A typeform: for each typeform class, a string with a mark under every character of the
+    /// input it applies to. Kept as written, since what bit a class is depends on the table, which
+    /// is resolved when the case runs (lou_checkyaml.c, read_typeforms).
+    /// </summary>
+    private static KeyValuePair<string, string>[] ReadTypeform(IParser parser)
+    {
+        parser.Consume<MappingStart>();
+
+        var typeform = new List<KeyValuePair<string, string>>();
+
+        while (parser.Current is not MappingEnd)
+        {
+            string name = parser.Consume<Scalar>().Value;
+            typeform.Add(new(name, parser.Consume<Scalar>().Value));
+        }
+
+        parser.Consume<MappingEnd>();
+
+        return [.. typeform];
     }
 
     private static int ParseInt(string value) => int.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture);

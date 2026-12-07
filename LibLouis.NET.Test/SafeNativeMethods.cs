@@ -41,8 +41,9 @@ internal static class SafeNativeMethods
     /// The buffers are uint[] because widechar is 4 bytes in the --enable-ucs4 build the runtime
     /// packages ship, and the positions and the cursor come back in widechars for the same reason.
     /// The cursor is a one element array, liblouis reading and writing it through the pointer. The
-    /// typeform, spacing and rule trace are not needed by the specs this is used for, and are
-    /// passed as null.
+    /// typeform is formtype, a uint16_t per widechar, and like the wrapper's must be sized for the
+    /// output as well, since liblouis writes it back. The spacing and rule trace are not needed by
+    /// the specs this is used for, and are passed as null.
     /// </remarks>
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
     [DllImport("liblouis", EntryPoint = "_lou_translate")]
@@ -53,7 +54,7 @@ internal static class SafeNativeMethods
         ref int inlen,
         uint[] outbuf,
         ref int outlen,
-        nint typeform,
+        ushort[]? typeform,
         nint spacing,
         int[]? outputPos,
         int[]? inputPos,
@@ -74,7 +75,7 @@ internal static class SafeNativeMethods
         ref int inlen,
         uint[] outbuf,
         ref int outlen,
-        nint typeform,
+        ushort[]? typeform,
         nint spacing,
         int[]? outputPos,
         int[]? inputPos,
@@ -82,6 +83,19 @@ internal static class SafeNativeMethods
         int mode,
         nint rules,
         nint rulesLen);
+
+    /// <summary>
+    /// The emphasis classes a table declares, in declaration order: a NULL terminated array of
+    /// strings, to be released with <see cref="lou_freeEmphClasses"/>. The class at index i is
+    /// typeform bit <c>1 &lt;&lt; i</c>.
+    /// </summary>
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    [DllImport("liblouis", EntryPoint = "lou_getEmphClasses")]
+    internal static extern nint lou_getEmphClasses(byte[] tableList);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    [DllImport("liblouis", EntryPoint = "lou_freeEmphClasses")]
+    internal static extern void lou_freeEmphClasses(nint classes);
 
     /// <summary>
     /// Encodes a string the way liblouis expects a <c>const char *</c>.
