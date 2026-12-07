@@ -94,7 +94,8 @@ internal static class BrailleSpecRunner
             bool matched = actual.Output == testCase.Expected &&
                 PositionsMatch(testCase.ExpectedOutputPositions, actual.OutputPositions) &&
                 PositionsMatch(testCase.ExpectedInputPositions, actual.InputPositions) &&
-                (expectedCursor < 0 || actual.CursorPosition == expectedCursor);
+                (expectedCursor < 0 || actual.CursorPosition == expectedCursor) &&
+                TypeformMatches(testCase, table, actual.Typeform);
             checkedCount++;
 
             if (testCase.ExpectedToFail)
@@ -153,10 +154,15 @@ internal static class BrailleSpecRunner
 
     /// <summary>
     /// What a case produced. The positions and the cursor are widechar indices, as the specs write
-    /// them, and are only collected for a case that expects them.
+    /// them, and like the typeform a back-translation writes, are only collected for a case that
+    /// expects them.
     /// </summary>
     private sealed record Outcome(
-        string? Output, int[]? OutputPositions = null, int[]? InputPositions = null, int? CursorPosition = null);
+        string? Output,
+        int[]? OutputPositions = null,
+        int[]? InputPositions = null,
+        int? CursorPosition = null,
+        TypeForm[]? Typeform = null);
 
     private static bool PositionsMatch(IReadOnlyList<int>? expected, int[]? actual) =>
         expected is null || (actual is not null && expected.SequenceEqual(actual));
@@ -176,7 +182,9 @@ internal static class BrailleSpecRunner
         string display = ResolveDisplayTable(testCase.DisplayTable);
         int outputLength = Math.Max(testCase.Input.Length, testCase.Expected.Length) * 4;
 
-        if (NamesTranslationTable(testCase.DisplayTable))
+        // The wrapper keeps the typeform liblouis writes back to itself, apart from dots 7 and 8, so
+        // a case that checks it goes to liblouis directly.
+        if (NamesTranslationTable(testCase.DisplayTable) || testCase.ExpectedTypeform is not null)
         {
             return RunWithSeparateDisplayTable(testCase, table, display, outputLength);
         }
@@ -379,17 +387,17 @@ internal static class BrailleSpecRunner
     /// relies on it, with an xfail entry whose passage_break typeform is "not supported in YAML",
     /// and de-g2-sbs.yaml runs an acronym typeform against a table without that class.
     /// </remarks>
-    private static TypeForm[]? Typeform(BrailleSpecCase testCase, string table)
-    {
-        if (testCase.Typeform is null)
-        {
-            return null;
-        }
+    private static TypeForm[]? Typeform(BrailleSpecCase testCase, string table) =>
+        testCase.Typeform is null ? null : Typeform(testCase, table, testCase.Typeform, testCase.Input);
 
-        int length = testCase.Input.EnumerateRunes().Count();
+    // A typeform given as mark strings, one mark per character of text.
+    private static TypeForm[] Typeform(
+        BrailleSpecCase testCase, string table, IReadOnlyList<KeyValuePair<string, string>> classes, string text)
+    {
+        int length = text.EnumerateRunes().Count();
         var typeform = new TypeForm[length];
 
-        foreach ((string name, string marks) in testCase.Typeform)
+        foreach ((string name, string marks) in classes)
         {
             TypeForm? kind = name switch
             {
@@ -423,6 +431,20 @@ internal static class BrailleSpecRunner
 
         return typeform;
     }
+
+    /// <summary>
+    /// Whether a back-translation found the emphasis the case expects, mark for mark over the
+    /// output (brl_checks.c, check).
+    /// </summary>
+    /// <remarks>
+    /// The marks are one per character of the expected text, read with the same classes as an
+    /// input typeform. Upstream compares over the length of the output, so the two can only be
+    /// compared once the output itself matches, which the caller checks first.
+    /// </remarks>
+    private static bool TypeformMatches(BrailleSpecCase testCase, string table, TypeForm[]? actual) =>
+        testCase.ExpectedTypeform is null ||
+        (actual is not null &&
+         Typeform(testCase, table, testCase.ExpectedTypeform, testCase.Expected).SequenceEqual(actual));
 
     // The typeform bit of an emphasis class the table declares, or null when it declares no such
     // class, or more classes before it than typeform has bits for.
@@ -501,9 +523,11 @@ internal static class BrailleSpecRunner
         int[] cursor = [Math.Max(testCase.CursorPosition, 0)];
 
         // Sized for the output too, as liblouis writes the typeform back; the wrapper does the same.
+        // A case that expects a typeform starts from a blank one for liblouis to fill in.
+        int typeformLength = Math.Max(input.Length, outputLength) + 1;
         ushort[]? typeform = Typeform(testCase, table) is TypeForm[] given
-            ? [.. given.Select(t => (ushort)t), .. new ushort[Math.Max(input.Length, outputLength) + 1 - given.Length]]
-            : null;
+            ? [.. given.Select(t => (ushort)t), .. new ushort[typeformLength - given.Length]]
+            : testCase.ExpectedTypeform is not null ? new ushort[typeformLength] : null;
 
         int succeeded = testCase.Direction == TestDirection.Forward
             ? SafeNativeMethods._lou_translate(
@@ -525,7 +549,12 @@ internal static class BrailleSpecRunner
             result.Append(new Rune(c).ToString());
         }
 
-        return new Outcome(result.ToString(), outputPositions, inputPositions?[..outputCount], cursor[0]);
+        TypeForm[]? writtenTypeform = testCase.ExpectedTypeform is null
+            ? null
+            : [.. typeform!.Take(outputCount).Select(t => (TypeForm)t)];
+
+        return new Outcome(
+            result.ToString(), outputPositions, inputPositions?[..outputCount], cursor[0], writtenTypeform);
     }
 
     // Every query from every spec is resolved once, up front, and shared by every spec's test, so
@@ -676,6 +705,13 @@ internal static class BrailleSpecRunner
             description.Append(
                 $"\n      inputPos: expected [{string.Join(", ", testCase.ExpectedInputPositions)}], " +
                 $"actual [{string.Join(", ", actual.InputPositions ?? [])}]");
+        }
+
+        if (testCase.ExpectedTypeform is not null)
+        {
+            description.Append(
+                $"\n      typeform: expected {string.Join(", ", testCase.ExpectedTypeform.Select(c => $"{c.Key} '{c.Value}'"))}, " +
+                $"actual [{string.Join(", ", (actual.Typeform ?? []).Select(t => (int)t))}]");
         }
 
         return description.ToString();

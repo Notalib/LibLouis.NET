@@ -48,10 +48,7 @@ public class BrailleSpecTests(ITestOutputHelper output)
     [Fact]
     public void SkippedEntriesMatchTheRecordedTally()
     {
-        var expected = new SortedDictionary<string, int>(StringComparer.Ordinal)
-        {
-            ["test option: expected_typeform"] = 17,
-        };
+        var expected = new SortedDictionary<string, int>(StringComparer.Ordinal);
 
         var actual = new SortedDictionary<string, int>(StringComparer.Ordinal);
 

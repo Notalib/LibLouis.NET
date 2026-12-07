@@ -28,7 +28,8 @@ public sealed record BrailleSpecCase(
     TranslationMode TranslationMode = TranslationMode.Regular,
     int CursorPosition = -1,
     int ExpectedCursorPosition = -1,
-    IReadOnlyList<KeyValuePair<string, string>>? Typeform = null)
+    IReadOnlyList<KeyValuePair<string, string>>? Typeform = null,
+    IReadOnlyList<KeyValuePair<string, string>>? ExpectedTypeform = null)
 {
     public override string ToString() =>
         $"{SpecFile}:{Line} {Direction} {Describe(Input)} -> {Describe(Expected)}";
@@ -308,6 +309,7 @@ public static class BrailleSpecReader
             int cursor = options.CursorPosition;
             int expectedCursor = options.ExpectedCursorPosition;
             IReadOnlyList<KeyValuePair<string, string>>? typeform = options.Typeform;
+            IReadOnlyList<KeyValuePair<string, string>>? expectedTypeform = options.ExpectedTypeform;
 
             // Counted once per dropped entry, under the construct that dropped it, so the tally says
             // how much of the spec went unchecked.
@@ -329,6 +331,13 @@ public static class BrailleSpecReader
             if (typeform is not null && entryMode != TestMode.Forward)
             {
                 throw new NotSupportedException($"{specFile}:{line}: typeform with testmode {entryMode}");
+            }
+
+            // An expected_typeform is the emphasis a back-translation finds, so lou_checkyaml takes
+            // it with testmode backward only (read_options).
+            if (expectedTypeform is not null && entryMode != TestMode.Backward)
+            {
+                throw new NotSupportedException($"{specFile}:{line}: expected_typeform with testmode {entryMode}");
             }
 
             foreach ((string query, string? assertMatch) in tables)
@@ -375,7 +384,8 @@ public static class BrailleSpecReader
                     cases.Add(new BrailleSpecCase(
                         specFile, line, query, assertMatch, displayTable,
                         input, expected, TestDirection.Backward, xfail.HasFlag(XFail.Backward),
-                        outputPositions, inputPositions, translationMode, cursor, expectedCursor));
+                        outputPositions, inputPositions, translationMode, cursor, expectedCursor,
+                        ExpectedTypeform: expectedTypeform));
                 }
                 else if (entryMode == TestMode.BothDirections)
                 {
@@ -427,6 +437,8 @@ public static class BrailleSpecReader
         public int ExpectedCursorPosition { get; set; } = -1;
 
         public IReadOnlyList<KeyValuePair<string, string>>? Typeform { get; set; }
+
+        public IReadOnlyList<KeyValuePair<string, string>>? ExpectedTypeform { get; set; }
     }
 
     private static void ReadTestOptions(IParser parser, EntryOptions options)
@@ -469,13 +481,16 @@ public static class BrailleSpecReader
                     options.Typeform = ReadTypeform(parser);
                     break;
 
+                case "expected_typeform":
+                    options.ExpectedTypeform = ReadTypeform(parser);
+                    break;
+
                 // Options liblouis supports that this harness does not drive. Each changes what the
                 // expected output means, so running the case without honouring it would compare
                 // against the wrong thing. The value is consumed and the case dropped.
                 case "cursorOutPos":
                 case "maxOutputLength":
                 case "realInputLength":
-                case "expected_typeform":
                     parser.SkipThisAndNestedEvents();
                     options.UnsupportedOption ??= $"test option: {key}";
                     break;
