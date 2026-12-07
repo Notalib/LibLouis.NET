@@ -59,6 +59,9 @@ public enum TestDirection
 
     /// <summary>The same, with the input as braille.</summary>
     HyphenateBraille,
+
+    /// <summary>Map the input to dots through the table's display rules.</summary>
+    Display,
 }
 
 /// <summary>
@@ -73,6 +76,7 @@ public enum TestMode
     BothDirections,
     Hyphenate,
     HyphenateBraille,
+    Display,
 
     /// <summary>A liblouis feature this harness recognises but does not drive yet.</summary>
     Unsupported,
@@ -238,10 +242,7 @@ public static class BrailleSpecReader
     }
 
     /// <summary>
-    /// display is a liblouis feature this harness does not drive yet — it maps to
-    /// <c>DotsToCharacters</c>/<c>CharactersToDots</c> — so it comes back as
-    /// <see cref="TestMode.Unsupported"/>, named so the entries it drops can be counted. An
-    /// unrecognised mode still throws.
+    /// An unrecognised mode throws, so a mode upstream adds is noticed rather than skipped.
     /// </summary>
     private static (TestMode Mode, string? Unsupported) ParseTestMode(string value) => value switch
     {
@@ -250,7 +251,7 @@ public static class BrailleSpecReader
         "bothDirections" => (TestMode.BothDirections, null),
         "hyphenate" => (TestMode.Hyphenate, null),
         "hyphenateBraille" => (TestMode.HyphenateBraille, null),
-        "display" => (TestMode.Unsupported, $"testmode: {value}"),
+        "display" => (TestMode.Display, null),
         _ => throw new NotSupportedException($"unsupported testmode '{value}'"),
     };
 
@@ -332,6 +333,16 @@ public static class BrailleSpecReader
                         input, expected,
                         entryMode == TestMode.Hyphenate ? TestDirection.Hyphenate : TestDirection.HyphenateBraille,
                         xfail != XFail.None));
+                }
+
+                // A display entry is characters and the Unicode braille the table displays them as,
+                // checked against the table entry itself rather than the display key
+                // (lou_checkyaml.c:910-912).
+                if (entryMode == TestMode.Display)
+                {
+                    cases.Add(new BrailleSpecCase(
+                        specFile, line, query, assertMatch, displayTable,
+                        input, expected, TestDirection.Display, xfail != XFail.None));
                 }
 
                 // Forward compares translate(input) with expected. An explicit backward testmode

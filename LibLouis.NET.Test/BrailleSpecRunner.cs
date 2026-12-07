@@ -167,6 +167,11 @@ internal static class BrailleSpecRunner
             return new Outcome(Hyphenate(testCase, table));
         }
 
+        if (testCase.Direction == TestDirection.Display)
+        {
+            return new Outcome(Display(testCase, table));
+        }
+
         string display = ResolveDisplayTable(testCase.DisplayTable);
         int outputLength = Math.Max(testCase.Input.Length, testCase.Expected.Length) * 4;
 
@@ -328,6 +333,33 @@ internal static class BrailleSpecRunner
         }
 
         return result.ToString();
+    }
+
+    /// <summary>
+    /// Maps the input to dots through the table, the way check_display does (tools/brl_checks.c):
+    /// lou_charToDots in ucBrl mode, one cell per character.
+    /// </summary>
+    /// <remarks>
+    /// The wrapper's CharactersToDots takes no mode and returns liblouis's own dot patterns,
+    /// LOU_DOTS (0x8000) with the dots in the low byte. ucBrl only puts those on the braille
+    /// block, LOU_ROW_BRAILLE (0x2800) with the same low byte, so this does that afterwards.
+    /// lou_checkyaml ignores what check_display returns, as it does for hyphenation; here a
+    /// mismatch fails.
+    /// </remarks>
+    private static string Display(BrailleSpecCase testCase, string table)
+    {
+        string dots;
+
+        try
+        {
+            dots = LibLouis.Instance.CharactersToDots([table], testCase.Input);
+        }
+        catch (LibLouisException ex)
+        {
+            return $"<mapping to dots failed: {ex.Message}>";
+        }
+
+        return string.Concat(dots.Select(c => (c & 0x8000) != 0 ? (char)(0x2800 | (c & 0xFF)) : c));
     }
 
     /// <summary>
