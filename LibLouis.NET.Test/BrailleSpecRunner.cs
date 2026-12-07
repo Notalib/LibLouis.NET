@@ -87,9 +87,13 @@ internal static class BrailleSpecRunner
         {
             string table = ResolveTable(testCase, TableCache.Value);
             Outcome actual = Run(testCase, table);
+            int expectedCursor = WrapperCursors.TryGetValue($"{testCase.SpecFile}:{testCase.Line}", out int wrapperCursor)
+                ? wrapperCursor
+                : testCase.ExpectedCursorPosition;
             bool matched = actual.Output == testCase.Expected &&
                 PositionsMatch(testCase.ExpectedOutputPositions, actual.OutputPositions) &&
-                PositionsMatch(testCase.ExpectedInputPositions, actual.InputPositions);
+                PositionsMatch(testCase.ExpectedInputPositions, actual.InputPositions) &&
+                (expectedCursor < 0 || actual.CursorPosition == expectedCursor);
             checkedCount++;
 
             if (testCase.ExpectedToFail)
@@ -121,16 +125,37 @@ internal static class BrailleSpecRunner
             (mismatches.Count > 25 ? $"\n  ... and {mismatches.Count - 25} more" : string.Empty));
     }
 
+    /// <summary>
+    /// Cases whose cursor the wrapper reports differently from upstream, by spec file and line, with
+    /// the cursor the wrapper gives. Their output is still checked in full.
+    /// </summary>
+    /// <remarks>
+    /// liblouis reports the cursor two ways (lou_translateString.c, at the end of
+    /// translateString): with an outputPos array, as outputPos[cursor], where the character under
+    /// the cursor went; without one, as a cursor it tracked through the translation. The two can
+    /// disagree. lou_checkyaml passes no outputPos unless a case checks positions, so the specs hold
+    /// the tracked one, but the wrapper's Translate that takes a cursor always passes position
+    /// arrays, so its callers get the other. In fr-bfu-g2_harness.yaml the cursor is on the 3 of
+    /// [123, which outputPos puts at 8, ⠩; the tracked cursor says 7, ⠣, the 2. The wrapper's 8 is
+    /// the one that points at the right cell.
+    /// </remarks>
+    private static readonly Dictionary<string, int> WrapperCursors = new(StringComparer.Ordinal)
+    {
+        ["fr-bfu-g2_harness.yaml:15"] = 8,
+        ["fr-bfu-g2_harness.yaml:19"] = 8,
+    };
+
     internal static string DescribeSkipped(IReadOnlyDictionary<string, int> skipped) =>
         skipped.Count == 0
             ? "no entries skipped"
             : $"{skipped.Values.Sum()} entries skipped ({string.Join(", ", skipped.Select(s => $"{s.Key}: {s.Value}"))})";
 
     /// <summary>
-    /// What a case produced. The positions are widechar indices, as the specs write them, and are
-    /// only collected for a case that expects them.
+    /// What a case produced. The positions and the cursor are widechar indices, as the specs write
+    /// them, and are only collected for a case that expects them.
     /// </summary>
-    private sealed record Outcome(string? Output, int[]? OutputPositions = null, int[]? InputPositions = null);
+    private sealed record Outcome(
+        string? Output, int[]? OutputPositions = null, int[]? InputPositions = null, int? CursorPosition = null);
 
     private static bool PositionsMatch(IReadOnlyList<int>? expected, int[]? actual) =>
         expected is null || (actual is not null && expected.SequenceEqual(actual));
@@ -157,26 +182,32 @@ internal static class BrailleSpecRunner
 
         try
         {
-            if (testCase.ExpectedOutputPositions is null && testCase.ExpectedInputPositions is null)
+            if (testCase.ExpectedOutputPositions is null && testCase.ExpectedInputPositions is null &&
+                testCase.CursorPosition < 0)
             {
                 return new Outcome(backward
-                    ? LibLouis.Instance.BackTranslate(tables, testCase.Input, outputLength, null, TranslationMode.Regular)
-                    : LibLouis.Instance.Translate(tables, testCase.Input, outputLength, null, TranslationMode.Regular));
+                    ? LibLouis.Instance.BackTranslate(tables, testCase.Input, outputLength, null, testCase.TranslationMode)
+                    : LibLouis.Instance.Translate(tables, testCase.Input, outputLength, null, testCase.TranslationMode));
             }
 
             int[] outputPositions = new int[testCase.Input.Length];
             int[] inputPositions = new int[outputLength];
 
+            // Without a cursorPos upstream still passes a cursor, at 0 (brl_checks.c, check). The
+            // wrapper takes it as a char index, so a cursorPos is moved from characters to chars.
+            int cursor = testCase.CursorPosition < 0 ? 0 : Utf16IndexOfCharacter(testCase.Input, testCase.CursorPosition);
+
             TranslatedString result = backward
                 ? LibLouis.Instance.BackTranslate(
-                    tables, testCase.Input, outputLength, null, outputPositions, inputPositions, 0, TranslationMode.Regular)
+                    tables, testCase.Input, outputLength, null, outputPositions, inputPositions, cursor, testCase.TranslationMode)
                 : LibLouis.Instance.Translate(
-                    tables, testCase.Input, outputLength, null, outputPositions, inputPositions, 0, TranslationMode.Regular);
+                    tables, testCase.Input, outputLength, null, outputPositions, inputPositions, cursor, testCase.TranslationMode);
 
             return new Outcome(
                 result.Output,
                 ToWidecharPositions(result.OutputPosition, testCase.Input, result.Output),
-                ToWidecharPositions(result.InputPosition, result.Output, testCase.Input));
+                ToWidecharPositions(result.InputPosition, result.Output, testCase.Input),
+                CharacterIndices(result.Output)[result.CursorPosition]);
         }
         catch (LibLouisException ex)
         {
@@ -209,6 +240,19 @@ internal static class BrailleSpecRunner
         }
 
         return [.. positions];
+    }
+
+    // The char index at which a string's character of the given index starts.
+    private static int Utf16IndexOfCharacter(string value, int character)
+    {
+        int index = 0;
+
+        for (int i = 0; i < character; i++)
+        {
+            index += char.IsSurrogatePair(value, index) ? 2 : 1;
+        }
+
+        return index;
     }
 
     // For every char index into a string, and the index one past its end, the index of the
@@ -317,14 +361,15 @@ internal static class BrailleSpecRunner
         bool wantsPositions = testCase.ExpectedOutputPositions is not null || testCase.ExpectedInputPositions is not null;
         int[]? outputPositions = wantsPositions ? new int[input.Length] : null;
         int[]? inputPositions = wantsPositions ? new int[outputLength] : null;
+        int[] cursor = [Math.Max(testCase.CursorPosition, 0)];
 
         int succeeded = testCase.Direction == TestDirection.Forward
             ? SafeNativeMethods._lou_translate(
                 tableList, displayTableList, input, ref inputLength, output, ref outputCount,
-                0, 0, outputPositions, inputPositions, 0, 0, 0, 0)
+                0, 0, outputPositions, inputPositions, cursor, (int)testCase.TranslationMode, 0, 0)
             : SafeNativeMethods._lou_backTranslate(
                 tableList, displayTableList, input, ref inputLength, output, ref outputCount,
-                0, 0, outputPositions, inputPositions, 0, 0, 0, 0);
+                0, 0, outputPositions, inputPositions, cursor, (int)testCase.TranslationMode, 0, 0);
 
         if (succeeded == 0)
         {
@@ -338,7 +383,7 @@ internal static class BrailleSpecRunner
             result.Append(new Rune(c).ToString());
         }
 
-        return new Outcome(result.ToString(), outputPositions, inputPositions?[..outputCount]);
+        return new Outcome(result.ToString(), outputPositions, inputPositions?[..outputCount], cursor[0]);
     }
 
     // Every query from every spec is resolved once, up front, and shared by every spec's test, so
@@ -477,6 +522,11 @@ internal static class BrailleSpecRunner
             description.Append(
                 $"\n      outputPos: expected [{string.Join(", ", testCase.ExpectedOutputPositions)}], " +
                 $"actual [{string.Join(", ", actual.OutputPositions ?? [])}]");
+        }
+
+        if (testCase.ExpectedCursorPosition >= 0)
+        {
+            description.Append($"\n      cursorPos: expected {testCase.ExpectedCursorPosition}, actual {actual.CursorPosition}");
         }
 
         if (testCase.ExpectedInputPositions is not null)

@@ -24,7 +24,10 @@ public sealed record BrailleSpecCase(
     TestDirection Direction,
     bool ExpectedToFail,
     IReadOnlyList<int>? ExpectedOutputPositions = null,
-    IReadOnlyList<int>? ExpectedInputPositions = null)
+    IReadOnlyList<int>? ExpectedInputPositions = null,
+    TranslationMode TranslationMode = TranslationMode.Regular,
+    int CursorPosition = -1,
+    int ExpectedCursorPosition = -1)
 {
     public override string ToString() =>
         $"{SpecFile}:{Line} {Direction} {Describe(Input)} -> {Describe(Expected)}";
@@ -286,26 +289,36 @@ public static class BrailleSpecReader
                 expected = second;
             }
 
-            var xfail = XFail.None;
-            TestMode entryMode = mode;
-            string? unsupported = unsupportedMode;
-            int[]? outputPositions = null;
-            int[]? inputPositions = null;
+            var options = new EntryOptions { Mode = mode, UnsupportedMode = unsupportedMode };
 
             if (parser.Current is MappingStart)
             {
-                (xfail, entryMode, unsupported, outputPositions, inputPositions) =
-                    ReadTestOptions(parser, mode, unsupportedMode);
+                ReadTestOptions(parser, options);
             }
 
             parser.Consume<SequenceEnd>();
 
+            TestMode entryMode = options.Mode;
+            XFail xfail = options.XFail;
+            int[]? outputPositions = options.OutputPositions;
+            int[]? inputPositions = options.InputPositions;
+            TranslationMode translationMode = options.TranslationMode;
+            int cursor = options.CursorPosition;
+            int expectedCursor = options.ExpectedCursorPosition;
+
             // Counted once per dropped entry, under the construct that dropped it, so the tally says
             // how much of the spec went unchecked.
-            if (unsupported is not null)
+            if (options.Unsupported is string unsupported)
             {
                 skipped[unsupported] = skipped.TryGetValue(unsupported, out int n) ? n + 1 : 1;
                 continue;
+            }
+
+            // A cursor belongs to the input of one direction, so lou_checkyaml refuses it on an entry
+            // run both ways (lou_checkyaml.c, read_options).
+            if (cursor >= 0 && entryMode == TestMode.BothDirections)
+            {
+                throw new NotSupportedException($"{specFile}:{line}: cursorPos with testmode bothDirections");
             }
 
             foreach ((string query, string? assertMatch) in tables)
@@ -334,7 +347,7 @@ public static class BrailleSpecReader
                     cases.Add(new BrailleSpecCase(
                         specFile, line, query, assertMatch, displayTable,
                         input, expected, TestDirection.Forward, xfail.HasFlag(XFail.Forward),
-                        outputPositions, inputPositions));
+                        outputPositions, inputPositions, translationMode, cursor, expectedCursor));
                 }
 
                 if (entryMode == TestMode.Backward)
@@ -342,14 +355,14 @@ public static class BrailleSpecReader
                     cases.Add(new BrailleSpecCase(
                         specFile, line, query, assertMatch, displayTable,
                         input, expected, TestDirection.Backward, xfail.HasFlag(XFail.Backward),
-                        outputPositions, inputPositions));
+                        outputPositions, inputPositions, translationMode, cursor, expectedCursor));
                 }
                 else if (entryMode == TestMode.BothDirections)
                 {
                     cases.Add(new BrailleSpecCase(
                         specFile, line, query, assertMatch, displayTable,
                         expected, input, TestDirection.Backward, xfail.HasFlag(XFail.Backward),
-                        inputPositions, outputPositions));
+                        inputPositions, outputPositions, translationMode));
                 }
             }
         }
@@ -366,18 +379,37 @@ public static class BrailleSpecReader
         Both = Forward | Backward,
     }
 
-    private static (XFail XFail, TestMode Mode, string? Unsupported, int[]? OutputPositions, int[]? InputPositions)
-        ReadTestOptions(IParser parser, TestMode mode, string? unsupportedMode)
+    /// <summary>
+    /// What an entry's options say, starting from what its tests block says.
+    /// </summary>
+    private sealed class EntryOptions
     {
-        parser.Consume<MappingStart>();
+        public XFail XFail { get; set; }
 
-        var xfail = XFail.None;
-        int[]? outputPositions = null;
-        int[]? inputPositions = null;
+        public TestMode Mode { get; set; }
+
+        public string? UnsupportedMode { get; set; }
 
         // Kept apart from the mode: a testmode later in the same options may replace the mode, but
         // must not bring back an entry an unsupported option has already dropped.
-        string? unsupportedOption = null;
+        public string? UnsupportedOption { get; set; }
+
+        public string? Unsupported => UnsupportedOption ?? UnsupportedMode;
+
+        public int[]? OutputPositions { get; set; }
+
+        public int[]? InputPositions { get; set; }
+
+        public TranslationMode TranslationMode { get; set; }
+
+        public int CursorPosition { get; set; } = -1;
+
+        public int ExpectedCursorPosition { get; set; } = -1;
+    }
+
+    private static void ReadTestOptions(IParser parser, EntryOptions options)
+    {
+        parser.Consume<MappingStart>();
 
         while (parser.Current is not MappingEnd)
         {
@@ -386,33 +418,41 @@ public static class BrailleSpecReader
             switch (key)
             {
                 case "xfail":
-                    xfail = ReadXFail(parser);
+                    options.XFail = ReadXFail(parser);
                     break;
 
                 case "testmode":
-                    (mode, unsupportedMode) = ParseTestMode(parser.Consume<Scalar>().Value);
+                    (TestMode mode, string? unsupportedMode) = ParseTestMode(parser.Consume<Scalar>().Value);
+                    options.Mode = mode;
+                    options.UnsupportedMode = unsupportedMode;
                     break;
 
                 case "outputPos":
-                    outputPositions = ReadPositions(parser);
+                    options.OutputPositions = ReadPositions(parser);
                     break;
 
                 case "inputPos":
-                    inputPositions = ReadPositions(parser);
+                    options.InputPositions = ReadPositions(parser);
+                    break;
+
+                case "mode":
+                    options.TranslationMode = ReadTranslationMode(parser);
+                    break;
+
+                case "cursorPos":
+                    (options.CursorPosition, options.ExpectedCursorPosition) = ReadCursorPosition(parser);
                     break;
 
                 // Options liblouis supports that this harness does not drive. Each changes what the
                 // expected output means, so running the case without honouring it would compare
                 // against the wrong thing. The value is consumed and the case dropped.
                 case "typeform":
-                case "mode":
-                case "cursorPos":
                 case "cursorOutPos":
                 case "maxOutputLength":
                 case "realInputLength":
                 case "expected_typeform":
                     parser.SkipThisAndNestedEvents();
-                    unsupportedOption ??= $"test option: {key}";
+                    options.UnsupportedOption ??= $"test option: {key}";
                     break;
 
                 default:
@@ -421,8 +461,58 @@ public static class BrailleSpecReader
         }
 
         parser.Consume<MappingEnd>();
+    }
 
-        return (xfail, mode, unsupportedOption ?? unsupportedMode, outputPositions, inputPositions);
+    /// <summary>
+    /// A cursorPos: the cursor's widechar index before translation, or a pair of it and where the
+    /// cursor should be after, which is then checked (lou_checkyaml.c, read_cursorPos).
+    /// </summary>
+    private static (int Cursor, int Expected) ReadCursorPosition(IParser parser)
+    {
+        if (parser.Current is Scalar)
+        {
+            return (ParseInt(parser.Consume<Scalar>().Value), -1);
+        }
+
+        parser.Consume<SequenceStart>();
+        int cursor = ParseInt(parser.Consume<Scalar>().Value);
+        int expected = ParseInt(parser.Consume<Scalar>().Value);
+        parser.Consume<SequenceEnd>();
+
+        return (cursor, expected);
+    }
+
+    private static int ParseInt(string value) => int.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A mode list, the names lou_checkyaml accepts OR'd together (lou_checkyaml.c, read_mode).
+    /// </summary>
+    private static TranslationMode ReadTranslationMode(IParser parser)
+    {
+        parser.Consume<SequenceStart>();
+
+        var mode = TranslationMode.Regular;
+
+        while (parser.Current is not SequenceEnd)
+        {
+            string name = parser.Consume<Scalar>().Value;
+
+            mode |= name switch
+            {
+                "noContractions" => TranslationMode.noContractions,
+                "compbrlAtCursor" => TranslationMode.ComputerBrailleAtCursor,
+                "dotsIO" => TranslationMode.DotsIO,
+                "compbrlLeftCursor" => TranslationMode.ComputerBrailleLeftOfCursor,
+                "ucBrl" => TranslationMode.UnicodeBraille,
+                "noUndefined" => TranslationMode.NoUndefined,
+                "partialTrans" => TranslationMode.PartialTranslation,
+                _ => throw new NotSupportedException($"unsupported mode '{name}'"),
+            };
+        }
+
+        parser.Consume<SequenceEnd>();
+
+        return mode;
     }
 
     /// <summary>
@@ -437,7 +527,7 @@ public static class BrailleSpecReader
 
         while (parser.Current is not SequenceEnd)
         {
-            positions.Add(int.Parse(parser.Consume<Scalar>().Value, NumberStyles.Integer, CultureInfo.InvariantCulture));
+            positions.Add(ParseInt(parser.Consume<Scalar>().Value));
         }
 
         parser.Consume<SequenceEnd>();

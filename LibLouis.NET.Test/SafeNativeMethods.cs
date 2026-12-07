@@ -39,7 +39,8 @@ internal static class SafeNativeMethods
     /// </summary>
     /// <remarks>
     /// The buffers are uint[] because widechar is 4 bytes in the --enable-ucs4 build the runtime
-    /// packages ship, and the positions come back in widechars for the same reason. The cursor,
+    /// packages ship, and the positions and the cursor come back in widechars for the same reason.
+    /// The cursor is a one element array, liblouis reading and writing it through the pointer. The
     /// typeform, spacing and rule trace are not needed by the specs this is used for, and are
     /// passed as null.
     /// </remarks>
@@ -56,7 +57,7 @@ internal static class SafeNativeMethods
         nint spacing,
         int[]? outputPos,
         int[]? inputPos,
-        nint cursorPos,
+        int[] cursorPos,
         int mode,
         nint rules,
         nint rulesLen);
@@ -77,7 +78,7 @@ internal static class SafeNativeMethods
         nint spacing,
         int[]? outputPos,
         int[]? inputPos,
-        nint cursorPos,
+        int[] cursorPos,
         int mode,
         nint rules,
         nint rulesLen);
