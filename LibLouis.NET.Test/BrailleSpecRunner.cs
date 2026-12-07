@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
@@ -184,6 +185,7 @@ internal static class BrailleSpecRunner
         // which is the same translation upstream gets, and keeps the wrapper itself under test.
         string[] tables = [display, table];
         bool backward = testCase.Direction == TestDirection.Backward;
+        TypeForm[]? typeform = Typeform(testCase, table);
 
         try
         {
@@ -191,8 +193,8 @@ internal static class BrailleSpecRunner
                 testCase.CursorPosition < 0)
             {
                 return new Outcome(backward
-                    ? LibLouis.Instance.BackTranslate(tables, testCase.Input, outputLength, null, testCase.TranslationMode)
-                    : LibLouis.Instance.Translate(tables, testCase.Input, outputLength, null, testCase.TranslationMode));
+                    ? LibLouis.Instance.BackTranslate(tables, testCase.Input, outputLength, typeform, testCase.TranslationMode)
+                    : LibLouis.Instance.Translate(tables, testCase.Input, outputLength, typeform, testCase.TranslationMode));
             }
 
             int[] outputPositions = new int[testCase.Input.Length];
@@ -204,9 +206,9 @@ internal static class BrailleSpecRunner
 
             TranslatedString result = backward
                 ? LibLouis.Instance.BackTranslate(
-                    tables, testCase.Input, outputLength, null, outputPositions, inputPositions, cursor, testCase.TranslationMode)
+                    tables, testCase.Input, outputLength, typeform, outputPositions, inputPositions, cursor, testCase.TranslationMode)
                 : LibLouis.Instance.Translate(
-                    tables, testCase.Input, outputLength, null, outputPositions, inputPositions, cursor, testCase.TranslationMode);
+                    tables, testCase.Input, outputLength, typeform, outputPositions, inputPositions, cursor, testCase.TranslationMode);
 
             return new Outcome(
                 result.Output,
@@ -363,6 +365,109 @@ internal static class BrailleSpecRunner
     }
 
     /// <summary>
+    /// A case's typeform as liblouis takes it, one value per character of the input, or null.
+    /// </summary>
+    /// <remarks>
+    /// computer_braille, no_translate and no_contract have bits of their own. Any other class is
+    /// an emphasis class the table declares, and is <c>1 &lt;&lt; i</c> for the i-th it declares,
+    /// up to emph_10 (lou_checkyaml.c, read_typeforms). lou_checkyaml looks those up in the last
+    /// table read and applies them to every table of a tests block, which a FIXME there notes only
+    /// works while the tables declare them alike; this looks them up in the table the case runs on.
+    ///
+    /// A class the table does not declare is ignored, mark string and all, because that is what
+    /// read_typeforms does: it matches no name, so the value is never read as marks. en-ueb.yaml
+    /// relies on it, with an xfail entry whose passage_break typeform is "not supported in YAML",
+    /// and de-g2-sbs.yaml runs an acronym typeform against a table without that class.
+    /// </remarks>
+    private static TypeForm[]? Typeform(BrailleSpecCase testCase, string table)
+    {
+        if (testCase.Typeform is null)
+        {
+            return null;
+        }
+
+        int length = testCase.Input.EnumerateRunes().Count();
+        var typeform = new TypeForm[length];
+
+        foreach ((string name, string marks) in testCase.Typeform)
+        {
+            TypeForm? kind = name switch
+            {
+                "computer_braille" => TypeForm.Computer,
+                "no_translate" => TypeForm.NoTranslation,
+                "no_contract" => TypeForm.NoContract,
+                _ => EmphasisClass(table, name),
+            };
+
+            if (kind is null)
+            {
+                continue;
+            }
+
+            // One mark per character of the input, or lou_checkyaml refuses the file
+            // (read_typeform_string).
+            if (marks.Length != length)
+            {
+                throw new InvalidDataException(
+                    $"{testCase.SpecFile}:{testCase.Line}: typeform {name} has {marks.Length} marks for {length} characters");
+            }
+
+            for (int i = 0; i < marks.Length; i++)
+            {
+                if (marks[i] != ' ')
+                {
+                    typeform[i] |= kind.Value;
+                }
+            }
+        }
+
+        return typeform;
+    }
+
+    // The typeform bit of an emphasis class the table declares, or null when it declares no such
+    // class, or more classes before it than typeform has bits for.
+    private static TypeForm? EmphasisClass(string table, string name)
+    {
+        if (!EmphasisClasses.TryGetValue(table, out string[]? classes))
+        {
+            classes = ReadEmphasisClasses(table);
+            EmphasisClasses[table] = classes;
+        }
+
+        int index = Array.IndexOf(classes, name);
+
+        return index is >= 0 and <= 9 ? (TypeForm)(1 << index) : null;
+    }
+
+    private static readonly Dictionary<string, string[]> EmphasisClasses = new(StringComparer.Ordinal);
+
+    private static string[] ReadEmphasisClasses(string table)
+    {
+        nint classes = SafeNativeMethods.lou_getEmphClasses(SafeNativeMethods.Utf8(table));
+
+        if (classes == 0)
+        {
+            throw new InvalidOperationException($"liblouis returned no emphasis classes for {table}");
+        }
+
+        try
+        {
+            var names = new List<string>();
+
+            for (int i = 0; Marshal.ReadIntPtr(classes, i * nint.Size) is var name && name != 0; i++)
+            {
+                names.Add(Marshal.PtrToStringUTF8(name)!);
+            }
+
+            return [.. names];
+        }
+        finally
+        {
+            SafeNativeMethods.lou_freeEmphClasses(classes);
+        }
+    }
+
+    /// <summary>
     /// Whether a display table list names a translation table, as in no.yaml's
     /// <c>unicode-without-blank.dis,no-no-g0.utb</c>, which borrows the display rules a translation
     /// table still carries.
@@ -395,13 +500,18 @@ internal static class BrailleSpecRunner
         int[]? inputPositions = wantsPositions ? new int[outputLength] : null;
         int[] cursor = [Math.Max(testCase.CursorPosition, 0)];
 
+        // Sized for the output too, as liblouis writes the typeform back; the wrapper does the same.
+        ushort[]? typeform = Typeform(testCase, table) is TypeForm[] given
+            ? [.. given.Select(t => (ushort)t), .. new ushort[Math.Max(input.Length, outputLength) + 1 - given.Length]]
+            : null;
+
         int succeeded = testCase.Direction == TestDirection.Forward
             ? SafeNativeMethods._lou_translate(
                 tableList, displayTableList, input, ref inputLength, output, ref outputCount,
-                0, 0, outputPositions, inputPositions, cursor, (int)testCase.TranslationMode, 0, 0)
+                typeform, 0, outputPositions, inputPositions, cursor, (int)testCase.TranslationMode, 0, 0)
             : SafeNativeMethods._lou_backTranslate(
                 tableList, displayTableList, input, ref inputLength, output, ref outputCount,
-                0, 0, outputPositions, inputPositions, cursor, (int)testCase.TranslationMode, 0, 0);
+                typeform, 0, outputPositions, inputPositions, cursor, (int)testCase.TranslationMode, 0, 0);
 
         if (succeeded == 0)
         {
