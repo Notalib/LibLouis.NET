@@ -45,7 +45,31 @@ public class TranslatedString
     /// This is the write-back half of the native typeform parameter. liblouis writes it per
     /// *output* cell, which is why it cannot go into the caller's input-sized formtype array -
     /// that write is exactly the buffer overrun the wrapper exists to prevent. Forward
-    /// translation only: back-translation zero-fills the buffer and reports nothing.
+    /// translation only: a back-translation writes emphasis into the buffer instead, see
+    /// <see cref="OutputTypeForm"/>, and leaves this null.
     /// </remarks>
     public bool[]? OutputDots78 { get; set; }
+
+    /// <summary>
+    /// For each char of <see cref="Output"/>, the emphasis a back-translation found on it: the
+    /// <see cref="TypeForm"/> bits of the emphasis indicators that applied to that character.
+    /// One entry per char, so <c>OutputTypeForm.Length</c> equals <c>Output.Length</c>.
+    /// <see langword="null"/> for a forward translation, and for a back-translation run without a
+    /// formtype array, because liblouis only records emphasis when one is supplied.
+    /// </summary>
+    /// <remarks>
+    /// The write-back half of the native typeform parameter on back-translation. liblouis writes
+    /// it per widechar of output; the wrapper indexes it by UTF-16 char, like
+    /// <see cref="InputPosition"/>, so both halves of a surrogate pair carry the same value.
+    ///
+    /// An emphasis class is the bit of its position among the classes the table declares: the
+    /// first is <see cref="TypeForm.Italic"/>, the second <see cref="TypeForm.Underline"/>, the
+    /// third <see cref="TypeForm.Bold"/>, and so on up to <see cref="TypeForm.Emph10"/>. Which
+    /// class a bit stands for therefore depends on the table.
+    ///
+    /// Passing a formtype array to a back-translation is not neutral: liblouis only matches its
+    /// emphasis indicator rules when one is supplied, so <see cref="Output"/> can differ with and
+    /// without it. The values passed in are not read; liblouis clears the buffer first.
+    /// </remarks>
+    public TypeForm[]? OutputTypeForm { get; set; }
 }
