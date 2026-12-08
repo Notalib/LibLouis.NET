@@ -3,7 +3,7 @@ name: build
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', 'liblouis.net-v*']
   pull_request:
   workflow_dispatch:
 
@@ -186,9 +186,12 @@ jobs:
   # versioned after the upstream liblouis release (Directory.Build.props), while LibLouis.NET has
   # its own version. A tag therefore does not correspond to a single package version, and
   # --skip-duplicate makes re-pushing an unchanged runtime package a no-op.
+  #
+  # v<liblouis version> tags a liblouis release; liblouis.net-v<version> tags a release of the
+  # wrapper alone, whose runtime and table packages are then all duplicates.
   publish:
     name: publish to GitHub Packages
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/liblouis.net-v')
     needs: [native-linux, native-macos, test, dictionary-test, managed]
     runs-on: ubuntu-latest
     steps:
